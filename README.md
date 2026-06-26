@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CogniNudge
 
-## Getting Started
+Early dementia detection platform built with Next.js, TypeScript, Tailwind CSS, and Supabase.
 
-First, run the development server:
+## Setup
+
+1. **Install dependencies**
+
+```bash
+cd cogninudge
+npm install
+```
+
+2. **Configure Supabase**
+
+Copy `.env.local.example` to `.env.local` and add your credentials:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+```
+
+3. **Run database migration**
+
+Open the Supabase SQL Editor and run:
+
+```
+supabase/migrations/001_initial_schema.sql
+```
+
+This creates `profiles`, `user_answers`, and `sessions_history` tables with Row Level Security policies, plus a `profile-images` storage bucket.
+
+4. **Start development server**
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Visit [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Auth Flow
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| State | Redirect |
+|-------|----------|
+| Not logged in | `/login` |
+| Logged in, profile incomplete | `/profile` |
+| Logged in, profile complete | `/` (homepage) |
 
-## Learn More
+## Project Structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+├── app/                    # Next.js App Router pages
+│   ├── (auth)/             # Login & signup
+│   ├── profile/            # Profile completion
+│   ├── auth/callback/      # Supabase OAuth callback
+│   └── page.tsx            # Main app (post-login homepage)
+├── components/
+│   ├── layout/             # Topbar, Sidebar, AppShell
+│   ├── views/              # All cog.html views ported to React
+│   ├── profile/            # Profile form
+│   └── ui/                 # Reusable UI components
+├── data/                   # Assessment sets, roles, jokes (from cog.html)
+├── lib/
+│   ├── actions/            # Server actions (auth, profile, answers)
+│   └── supabase/           # Supabase client setup
+├── store/                  # Zustand state (app navigation + assessments)
+└── types/                  # TypeScript types
+supabase/migrations/        # SQL schema with RLS
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Features
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Full recreation of `cog.html` UI/UX (assessments, brain games, caregiver/clinician/researcher/admin views)
+- Supabase authentication (sign up, login, logout)
+- Profile completion with validation and optional image upload
+- Real-time answer persistence to `user_answers` table
+- Assessment progress restored on return
+- Zustand state with localStorage persistence
+- Route protection via middleware
+- Toast notifications, loading states, form validation
