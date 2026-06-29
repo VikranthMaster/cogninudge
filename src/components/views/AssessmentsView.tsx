@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useCallback, useRef } from "react";
+import { useEffect, useCallback, useRef, useState } from "react";
 import {
-  IconCalendarStats,
+  IconBrain,
   IconChartScatter,
   IconListCheck,
   IconTag,
@@ -17,15 +17,20 @@ import {
   questionKey,
   type AssessmentSet,
   type AssessmentCutoff,
+  type AssessmentQuestion,
 } from "@/data/assessment-sets";
 import { useAssessmentStore } from "@/store/app-store";
 import { useAppStore } from "@/store/app-store";
 import { saveAnswer, saveSession, clearAssessmentAnswers } from "@/lib/actions/answers";
 import { SectionHead } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { Ace3View } from "@/components/assessment/Ace3View";
+import { AssessmentTimer } from "@/components/assessment/AssessmentTimer";
+import { AssessmentImageCard } from "@/components/assessment/AssessmentImageCard";
+import { PageSkeleton } from "@/components/ui/Skeleton";
 import toast from "react-hot-toast";
 
-const TAB_ICONS = [IconCalendarStats, IconChartScatter, IconListCheck];
+const TAB_ICONS = [IconBrain, IconChartScatter, IconListCheck];
 
 function AssessTabBar({
   activeAssessSet,
@@ -55,6 +60,39 @@ function AssessTabBar({
         );
       })}
     </div>
+  );
+}
+
+function QuestionExtras({ q, setId, qIdx }: { q: AssessmentQuestion; setId: string; qIdx: number }) {
+  const [notes, setNotes] = useState("");
+  const timerId = `timer-${setId}-${qIdx}`;
+
+  return (
+    <>
+      {q.image && (
+        <AssessmentImageCard
+          src={q.image}
+          alt={q.q}
+          instruction={q.imageInstruction}
+        />
+      )}
+      {q.timerSeconds && (
+        <div className="my-4 p-3 bg-faint rounded-lg">
+          <AssessmentTimer seconds={q.timerSeconds} id={timerId} />
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder={
+              q.fluency
+                ? "Type your words here as you think of them..."
+                : "Jot down your responses..."
+            }
+            className="w-full min-h-[72px] px-3 py-2 border border-border rounded-lg text-sm resize-y bg-card"
+          />
+          {q.scoreHint && <p className="score-hint">{q.scoreHint}</p>}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -102,7 +140,7 @@ function AssessmentResult({
     <div>
       <SectionHead
         title="Cognitive Assessments"
-        subtitle="Three validated screening tools, adapted for self-report. Results are indicative only — always consult a clinician."
+        subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."
       />
       <AssessTabBar activeAssessSet={activeAssessSet} onSwitch={onSwitchSet} />
       <div className="text-center py-12 px-6 max-w-[600px] mx-auto">
@@ -118,7 +156,7 @@ function AssessmentResult({
           </div>
         </div>
         <p className="text-[15px] text-muted leading-[1.75] mb-[26px]">
-          This self-report is based on the validated {set.name} screening tool. It provides an
+          This assessment is based on the validated {set.name} screening tool. It provides an
           indication only — a formal assessment must be conducted in person by a trained clinician.
           If you have concerns, please speak with your doctor.
         </p>
@@ -163,8 +201,8 @@ function AssessmentResult({
         </div>
         <div className="mt-5 p-3.5 bg-blue-light rounded-[10px] text-xs text-[#0C447C] text-left">
           <IconInfoCircle size={14} className="inline mr-1" />
-          <strong>Clinical note:</strong> This tool is adapted for digital self-report and cannot
-          replace in-person clinical assessment. MMSE: Folstein et al. (1975). MoCA: © Z.
+          <strong>Clinical note:</strong> These tools are adapted for digital self-report and cannot
+          replace in-person clinical assessment. ACE-III: © Cambridge University Press. MoCA: © Z.
           Nasreddine MD, www.mocatest.org. SMMSE: Molloy et al. (1991).
         </div>
       </div>
@@ -188,28 +226,13 @@ export function AssessmentsView() {
     restoreFromAnswers,
     getSelectedOptIdx,
     isLoaded,
-    setLoaded,
   } = useAssessmentStore();
 
   const set = ASSESSMENT_SETS[activeAssessSet];
+  const isAce3 = set.id === "ace3";
 
   useEffect(() => {
-    if (!isLoaded) {
-      import("@/lib/actions/answers").then(({ getUserAnswers }) => {
-        getUserAnswers().then((answers) => {
-          const map: Record<string, string> = {};
-          answers.forEach((a) => {
-            map[a.question] = a.selected_option;
-          });
-          setSavedAnswers(map);
-          setLoaded(true);
-        });
-      });
-    }
-  }, [isLoaded, setSavedAnswers, setLoaded]);
-
-  useEffect(() => {
-    if (isLoaded) {
+    if (isLoaded && !isAce3) {
       restoreFromAnswers(set.id, set.questions);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,7 +273,9 @@ export function AssessmentsView() {
     setActiveAssessSet(idx);
     resetAssessment();
     const newSet = ASSESSMENT_SETS[idx];
-    restoreFromAnswers(newSet.id, newSet.questions);
+    if (newSet.id !== "ace3") {
+      restoreFromAnswers(newSet.id, newSet.questions);
+    }
   };
 
   const handleRetake = async () => {
@@ -263,6 +288,32 @@ export function AssessmentsView() {
     resetAssessment();
     toast.success(`Retaking ${set.name}`);
   };
+
+  if (!isAce3 && !isLoaded) {
+    return (
+      <div>
+        <SectionHead
+          title="Cognitive Assessments"
+          subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."
+        />
+        <AssessTabBar activeAssessSet={activeAssessSet} onSwitch={handleSwitchSet} />
+        <PageSkeleton />
+      </div>
+    );
+  }
+
+  if (isAce3) {
+    return (
+      <div>
+        <SectionHead
+          title="Cognitive Assessments"
+          subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."
+        />
+        <AssessTabBar activeAssessSet={activeAssessSet} onSwitch={handleSwitchSet} />
+        <Ace3View />
+      </div>
+    );
+  }
 
   if (qIdx >= set.questions.length) {
     const total = qScores.reduce((a, b) => a + b, 0);
@@ -305,7 +356,7 @@ export function AssessmentsView() {
     <div>
       <SectionHead
         title="Cognitive Assessments"
-        subtitle="Three validated screening tools, adapted for self-report. Results are indicative only — always consult a clinician."
+        subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."
       />
       <AssessTabBar activeAssessSet={activeAssessSet} onSwitch={handleSwitchSet} />
 
@@ -328,6 +379,9 @@ export function AssessmentsView() {
         <span className="text-[40px] mb-3.5 block">{q.emoji}</span>
         <div className="text-[19px] font-medium mb-1.5 leading-[1.45] text-text">{q.q}</div>
         <div className="text-[13px] text-muted mb-[22px] italic leading-normal">{q.sub}</div>
+
+        <QuestionExtras q={q} setId={set.id} qIdx={qIdx} />
+
         <div className="flex flex-col gap-2.5">
           {q.opts.map((opt, i) => (
             <button

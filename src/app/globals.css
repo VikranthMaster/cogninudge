@@ -86,3 +86,43 @@ body {
 .hidden-view {
   display: none !important;
 }
+
+.ace-image-card {
+  background: #f8f9ff;
+  border: 1px solid #dde3f0;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 12px 0;
+  text-align: center;
+}
+
+.assessment-img-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  width: 100%;
+}
+
+.assessment-img {
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.img-instruction {
+  font-size: 13px;
+  color: #6b7280;
+  margin-top: 8px;
+  font-style: italic;
+}
+
+.score-hint {
+  font-size: 12px;
+  color: #9ca3af;
+  margin-top: 4px;
+}

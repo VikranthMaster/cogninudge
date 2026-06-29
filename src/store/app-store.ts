@@ -47,6 +47,7 @@ interface AssessmentState {
   setActiveAssessSet: (idx: number) => void;
   setSavedAnswers: (answers: Record<string, string>) => void;
   setLoaded: (loaded: boolean) => void;
+  resetForNewUser: () => void;
   answerQuestion: (
     optIdx: number,
     score: number,
@@ -62,9 +63,7 @@ interface AssessmentState {
   getSelectedOptIdx: (setId: string, qIdx: number, opts: string[]) => number | null;
 }
 
-export const useAssessmentStore = create<AssessmentState>()(
-  persist(
-    (set, get) => ({
+export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
       activeAssessSet: 0,
       qIdx: 0,
       qScores: [],
@@ -78,6 +77,16 @@ export const useAssessmentStore = create<AssessmentState>()(
       setSavedAnswers: (answers) => set({ savedAnswers: answers }),
 
       setLoaded: (loaded) => set({ isLoaded: loaded }),
+
+      resetForNewUser: () =>
+        set({
+          activeAssessSet: 0,
+          qIdx: 0,
+          qScores: [],
+          domainScores: {},
+          savedAnswers: {},
+          isLoaded: false,
+        }),
 
       answerQuestion: (optIdx, score, domain, maxDomainScore) => {
         const state = get();
@@ -155,13 +164,4 @@ export const useAssessmentStore = create<AssessmentState>()(
         const idx = opts.indexOf(answer);
         return idx >= 0 ? idx : null;
       },
-    }),
-    {
-      name: "cogninudge-assessment",
-      partialize: (state) => ({
-        activeAssessSet: state.activeAssessSet,
-        savedAnswers: state.savedAnswers,
-      }),
-    }
-  )
-);
+    }));

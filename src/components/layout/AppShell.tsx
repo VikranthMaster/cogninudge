@@ -3,11 +3,19 @@
 import { Topbar } from "@/components/layout/Topbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { MainContent } from "@/components/views/MainContent";
+import { AssessmentUserSync } from "@/components/assessment/AssessmentUserSync";
 import type { Profile } from "@/types/database";
 
-export function AppShell({ profile }: { profile: Profile | null }) {
+export function AppShell({
+  profile,
+  userId,
+}: {
+  profile: Profile | null;
+  userId: string;
+}) {
   return (
     <>
+      <AssessmentUserSync userId={userId} />
       <Topbar profile={profile} />
       <div className="flex min-h-[calc(100vh-62px)] max-sm:flex-col">
         <Sidebar />

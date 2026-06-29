@@ -8,6 +8,10 @@ import {
   IconSettings,
 } from "@tabler/icons-react";
 import { signOut } from "@/lib/actions/auth";
+import {
+  clearAssessmentLocalStorage,
+  resetAssessmentStores,
+} from "@/lib/assessment-local";
 import type { Profile } from "@/types/database";
 import Image from "next/image";
 
@@ -74,7 +78,11 @@ export function UserDropdown({ profile }: { profile: Profile | null }) {
             Edit Profile
           </a>
           <button
-            onClick={() => signOut()}
+            onClick={() => {
+              clearAssessmentLocalStorage();
+              resetAssessmentStores();
+              signOut();
+            }}
             className="flex items-center gap-2 px-4 py-2.5 text-sm text-accent w-full hover:bg-faint transition-colors cursor-pointer"
           >
             <IconLogout size={16} />

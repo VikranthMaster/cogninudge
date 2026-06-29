@@ -82,3 +82,36 @@ export async function clearAssessmentAnswers(setId: string) {
 
   return { success: true };
 }
+
+/** Remove all assessment answers and session history for the current user. */
+export async function clearAllUserAssessmentData() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { error: "Not authenticated" };
+
+  await supabase.from("user_answers").delete().eq("user_id", user.id);
+  await supabase.from("sessions_history").delete().eq("user_id", user.id);
+
+  return { success: true };
+}
+
+/** Drop obsolete MMSE question keys after the ACE-III migration. */
+export async function purgeLegacyAssessmentAnswers() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { success: true };
+
+  await supabase
+    .from("user_answers")
+    .delete()
+    .eq("user_id", user.id)
+    .like("question", "mmse:%");
+
+  return { success: true };
+}

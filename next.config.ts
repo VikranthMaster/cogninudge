@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  allowedDevOrigins: [
+    'jurisdiction-identification-hash-tear.trycloudflare.com'
+    ]
 };
 
 export default nextConfig;

@@ -19,5 +19,5 @@ export default async function HomePage() {
 
   if (!isProfileComplete(profile)) redirect("/profile");
 
-  return <AppShell profile={profile} />;
+  return <AppShell profile={profile} userId={user.id} />;
 }

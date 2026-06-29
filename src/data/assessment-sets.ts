@@ -5,6 +5,12 @@ export type AssessmentQuestion = {
   sub: string;
   opts: string[];
   scores: number[];
+  image?: string;
+  imageInstruction?: string;
+  timerSeconds?: number;
+  scoreHint?: string;
+  manualScoreMax?: number;
+  fluency?: boolean;
 };
 
 export type AssessmentCutoff = {
@@ -28,150 +34,19 @@ export type AssessmentSet = {
 
 export const ASSESSMENT_SETS: AssessmentSet[] = [
   {
-    id: "mmse",
-    name: "MMSE",
-    label: "Mini-Mental State",
-    icon: "ti-calendar-stats",
-    intro: "10 questions · ~5 min · Based on the MMSE (Folstein et al., 1975)",
+    id: "ace3",
+    name: "ACE-III",
+    label: "Addenbrooke's Cognitive",
+    icon: "ti-brain",
+    intro: "5 domains · ~20 min · Self-report ACE-III adaptation",
     color: "var(--brand)",
-    maxScore: 30,
+    maxScore: 100,
     cutoffs: [
-      { score: 24, label: "No cognitive impairment", emoji: "🌿", cls: "green" },
-      { score: 18, label: "Mild cognitive impairment", emoji: "🔍", cls: "amber" },
-      { score: 0, label: "Consider professional evaluation", emoji: "📋", cls: "red" },
+      { score: 88, label: "Within normal range", emoji: "🌿", cls: "green" },
+      { score: 82, label: "Mild concern", emoji: "🔍", cls: "amber" },
+      { score: 0, label: "High concern — recommend referral", emoji: "📋", cls: "red" },
     ],
-    questions: [
-      {
-        emoji: "📅",
-        domain: "Orientation — Time",
-        q: "Let's start with today. Can you tell me: the year, season, month, today's date, and day of the week?",
-        sub: "Take a moment — no peeking at your phone!",
-        opts: [
-          "Got all five without hesitation",
-          "Remembered four out of five",
-          "Managed two or three",
-          "One at best, or not sure of any",
-        ],
-        scores: [5, 3, 1, 0],
-      },
-      {
-        emoji: "📍",
-        domain: "Orientation — Place",
-        q: "Now, where are you right now? Can you name the country, state, city, the building you're in, and which room or floor?",
-        sub: "Think about your exact surroundings.",
-        opts: [
-          "Named all five correctly",
-          "Got four right",
-          "Remembered two or three",
-          "One or none — I'm a bit turned around",
-        ],
-        scores: [5, 3, 1, 0],
-      },
-      {
-        emoji: "🍎",
-        domain: "Registration",
-        q: "I'm going to give you three words to hold in your mind: Apple · Penny · Table. Can you repeat them back right now?",
-        sub: "Say them out loud if it helps.",
-        opts: [
-          "All three immediately",
-          "Two of the three",
-          "One of them",
-          "None — could you say them again?",
-        ],
-        scores: [3, 2, 1, 0],
-      },
-      {
-        emoji: "🧮",
-        domain: "Attention & Calculation",
-        q: "Starting from 100, subtract 7 and keep going: 93… 86… 79… How far can you get across five steps without losing track?",
-        sub: "No calculator, no fingers — just mental arithmetic.",
-        opts: [
-          "All five correct (93·86·79·72·65)",
-          "Four out of five",
-          "Two or three",
-          "One or none — maths and I are not close friends",
-        ],
-        scores: [5, 4, 2, 0],
-      },
-      {
-        emoji: "🔁",
-        domain: "Recall",
-        q: "A few questions ago I gave you three words — Apple, Penny, Table. How many can you remember right now, without any hints?",
-        sub: "This is testing whether they stuck around.",
-        opts: [
-          "All three — still here!",
-          "Two of them",
-          "Just the one",
-          "They've completely gone, sorry",
-        ],
-        scores: [3, 2, 1, 0],
-      },
-      {
-        emoji: "🖊️",
-        domain: "Language — Naming",
-        q: "If I held up a wristwatch and then a pencil in front of you, how confident are you that you'd name both correctly without hesitating?",
-        sub: "Simple everyday objects.",
-        opts: [
-          "100% — watch and pencil, easy",
-          "I'd get one but might pause on the other",
-          "I might mix up names or draw a blank",
-          "I struggle to name familiar objects",
-        ],
-        scores: [2, 1, 0, 0],
-      },
-      {
-        emoji: "🗣️",
-        domain: "Language — Repetition",
-        q: 'Repeat this phrase back exactly: "No ifs, ands, or buts."',
-        sub: "Word-perfect repetition, including the commas in spirit!",
-        opts: [
-          "Got it exactly right",
-          "Nearly — minor slip",
-          "Struggled quite a bit",
-          "Couldn't manage it",
-        ],
-        scores: [1, 0, 0, 0],
-      },
-      {
-        emoji: "📋",
-        domain: "Language — Commands",
-        q: 'If someone handed you a piece of paper and said "Take it in your non-dominant hand, fold it in half, and put it on the floor" — how many of those three steps would you complete correctly?',
-        sub: "Imagine the instruction being given out loud, right now.",
-        opts: [
-          "All three steps, no problem",
-          "Two out of three",
-          "Just one step",
-          "None — that's too many things at once",
-        ],
-        scores: [3, 2, 1, 0],
-      },
-      {
-        emoji: "✍️",
-        domain: "Language — Writing",
-        q: "Can you write a complete sentence — any sentence — that makes sense and has a subject and a verb?",
-        sub: "Doesn't need to be poetry. Just any sentence.",
-        opts: [
-          "Yes — wrote one easily",
-          "I could, but it took some effort",
-          "I'd produce fragments, not a full sentence",
-          "Writing a sentence feels very difficult right now",
-        ],
-        scores: [1, 0, 0, 0],
-      },
-      {
-        emoji: "🔷",
-        domain: "Visuospatial — Copying",
-        q: "If I showed you two overlapping pentagons and asked you to copy them — how accurately do you think you could reproduce all 10 angles with two sides crossing?",
-        sub: "Pentagons: five-sided shapes, overlapping.",
-        opts: [
-          "I could draw it accurately — I'm good at copying shapes",
-          "Close enough — minor wobbles",
-          "It would be rough, probably missing some angles",
-          "I find spatial copying very difficult",
-        ],
-        scores: [1, 0, 0, 0],
-      },
-    ],
+    questions: [],
   },
   {
     id: "moca",
@@ -190,26 +65,30 @@ export const ASSESSMENT_SETS: AssessmentSet[] = [
       {
         emoji: "🗺️",
         domain: "Visuospatial / Executive",
-        q: "Imagine connecting 1→A→2→B→3→C→4→D→5→E alternating between numbers and letters in order. How easily can you trace that sequence in your mind?",
-        sub: "This tests mental flexibility and sequencing.",
+        q: "Using the figure below, draw a line connecting 1→A→2→B→3→C→4→D→5→E, alternating numbers and letters. How well could you complete this?",
+        sub: "Trail Making — alternate numbers and letters without lifting your pen.",
+        image: "/ace3/images/moca_trail.png",
+        imageInstruction: "Copy this onto paper, then connect alternating numbers and letters in order.",
         opts: [
-          "Tracked it perfectly without backtracking",
-          "Followed it with one small slip",
-          "Got confused between letters and numbers",
-          "Lost the thread quickly",
+          "I completed it perfectly without backtracking",
+          "I followed it with one small slip",
+          "I got confused between letters and numbers",
+          "I lost the thread quickly",
         ],
         scores: [1, 0, 0, 0],
       },
       {
         emoji: "🎲",
         domain: "Visuospatial — 3D",
-        q: "If I asked you to copy a 3D cube drawing — all lines correct, angles preserved, no extra lines — how would you rate your ability?",
-        sub: "A proper three-dimensional cube, not a square.",
+        q: "Copy this 3D cube onto paper — all lines correct, angles preserved, no extra lines. How did you do?",
+        sub: "A proper three-dimensional cube, not a flat square.",
+        image: "/ace3/images/moca_cube.png",
+        imageInstruction: "Try to copy this cube on paper before answering.",
         opts: [
-          "Confident — I can draw 3D shapes accurately",
-          "Roughly right — may miss an angle or two",
-          "My version would be flat or distorted",
-          "I find spatial drawing very difficult",
+          "I drew it accurately — lines and angles look right",
+          "Roughly right — I may have missed an angle or two",
+          "My version was flat or distorted",
+          "I found spatial drawing very difficult",
         ],
         scores: [1, 0, 0, 0],
       },
@@ -229,13 +108,15 @@ export const ASSESSMENT_SETS: AssessmentSet[] = [
       {
         emoji: "🦁",
         domain: "Naming",
-        q: "If I showed you drawings of a lion, a rhinoceros, and a camel — could you name all three without hesitation?",
-        sub: "Less common animals, testing word-retrieval.",
+        q: "Look at the animals below. Can you name the lion, rhinoceros, and camel?",
+        sub: "Less common animals — tests word retrieval.",
+        image: "/ace3/images/moca_naming.png",
+        imageInstruction: "Look at each animal and say its name out loud.",
         opts: [
-          "Named all three instantly",
-          "Got two, stumbled on one",
-          "Remembered one name",
-          "Struggled with all of them",
+          "I named all three instantly",
+          "I got two, stumbled on one",
+          "I only remembered one name",
+          "I struggled with all of them",
         ],
         scores: [3, 2, 1, 0],
       },
@@ -302,8 +183,11 @@ export const ASSESSMENT_SETS: AssessmentSet[] = [
       {
         emoji: "🔤",
         domain: "Language — Fluency",
-        q: "In 60 seconds, how many words starting with the letter F can you generate? (No proper nouns or numbers)",
-        sub: "Aim for 11 or more — that's the clinical threshold.",
+        q: "Say as many words starting with the letter F as you can in 60 seconds. (No proper nouns or numbers)",
+        sub: "Use the timer below. Aim for 11 or more — that's the clinical threshold.",
+        timerSeconds: 60,
+        fluency: true,
+        scoreHint: "≥11 words = 1 pt | <11 words = 0 pts",
         opts: [
           "11 or more words, no problem",
           "7 to 10 words",
@@ -315,8 +199,10 @@ export const ASSESSMENT_SETS: AssessmentSet[] = [
       {
         emoji: "🚂",
         domain: "Abstraction & Orientation",
-        q: "A train and a bicycle have something in common — what category? Then: a ruler and a watch — what do they share? Plus: today's full date and where you are right now.",
+        q: "A train and a bicycle have something in common — what category? Then: a ruler and a watch — what do they share?",
         sub: "Abstraction (2 pts) + Orientation (6 pts): date, month, year, day, place, city.",
+        image: "/ace3/images/moca_abstract.png",
+        imageInstruction: "Think about what a train and bicycle share, then a ruler and watch.",
         opts: [
           "Both categories correct AND full date/location",
           "One category + most orientation",
@@ -451,12 +337,14 @@ export const ASSESSMENT_SETS: AssessmentSet[] = [
       {
         emoji: "🔷",
         domain: "Visuospatial & Praxis",
-        q: "Copy a design showing two overlapping pentagons (a four-sided shape between two five-sided ones). Then: take a paper in your non-dominant hand, fold it in half, and put it on the floor.",
+        q: "Copy the overlapping pentagons below onto paper, then try the three-step command: take paper in your non-dominant hand, fold in half, place on floor.",
         sub: "Drawing (1pt) + three-step command (3pts) = 4 pts total.",
+        image: "/ace3/images/smmse_pentagons.png",
+        imageInstruction: "Copy the shape on paper, then complete the paper-folding steps.",
         opts: [
-          "Drew it correctly AND completed all three paper steps",
-          "Got the drawing and two paper steps",
-          "One or two things done right",
+          "I drew it correctly AND completed all three paper steps",
+          "I got the drawing and two paper steps",
+          "I got one or two things right",
           "Very difficult — minimal success",
         ],
         scores: [4, 2, 1, 0],
