@@ -58,9 +58,9 @@ interface AssessmentState {
   resetAssessment: () => void;
   restoreFromAnswers: (
     setId: string,
-    questions: { domain: string; scores: number[]; opts: string[] }[]
+    questions: import("@/data/assessment-sets").AssessmentQuestion[]
   ) => void;
-  getSelectedOptIdx: (setId: string, qIdx: number, opts: string[]) => number | null;
+  getSelectedOptIdx: (setId: string, qIdx: number, opts: string[] | undefined) => number;
 }
 
 export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
@@ -134,19 +134,30 @@ export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
         questions.forEach((q, i) => {
           const key = `${setId}:${i}`;
           const answer = savedAnswers[key];
-          const maxScore = Math.max(...q.scores);
+          
+          // Handle discriminated union - only choice/custom with opts have scores
+          let maxScore = 0;
+          let score = 0;
+          
+          if ("opts" in q && "scores" in q && q.opts && q.scores) {
+            maxScore = Math.max(...q.scores);
+            if (answer) {
+              const optIdx = q.opts.indexOf(answer);
+              score = optIdx >= 0 ? q.scores[optIdx] : 0;
+              qScores.push(score);
+              lastAnsweredIdx = i;
 
-          if (answer) {
-            const optIdx = q.opts.indexOf(answer);
-            const score = optIdx >= 0 ? q.scores[optIdx] : 0;
-            qScores.push(score);
-            lastAnsweredIdx = i;
-
-            if (!domainScores[q.domain]) {
-              domainScores[q.domain] = { got: 0, max: 0 };
+              if (!domainScores[q.domain]) {
+                domainScores[q.domain] = { got: 0, max: 0 };
+              }
+              domainScores[q.domain].got += score;
+              domainScores[q.domain].max += maxScore;
+            } else {
+              qScores.push(0);
             }
-            domainScores[q.domain].got += score;
-            domainScores[q.domain].max += maxScore;
+          } else {
+            // For voice, drawing, photo, text - no opts/scores
+            qScores.push(0);
           }
         });
 
@@ -159,9 +170,10 @@ export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
       },
 
       getSelectedOptIdx: (setId, qIdx, opts) => {
+        if (!opts) return -1;
         const answer = get().savedAnswers[`${setId}:${qIdx}`];
-        if (!answer) return null;
+        if (!answer) return -1;
         const idx = opts.indexOf(answer);
-        return idx >= 0 ? idx : null;
+        return idx >= 0 ? idx : -1;
       },
     }));

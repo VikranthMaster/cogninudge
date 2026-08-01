@@ -22,7 +22,8 @@ export function AssessmentImageCard({
           width={480}
           height={360}
           className="assessment-img"
-          unoptimized
+          style={{ width: "auto", height: "auto" }}
+          // unoptimized
         />
       </div>
       {instruction && <p className="img-instruction">{instruction}</p>}

@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+faster-whisper
+python-multipart
+requests
+pydantic
+transformers
+torch
+pillow
+pytesseract

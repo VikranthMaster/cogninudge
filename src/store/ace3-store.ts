@@ -1,35 +1,38 @@
 import { create } from "zustand";
+import { addressTrialScore, type AddressFields } from "@/lib/address-scoring";
+import {
+  scoreOrientationPlace,
+  scoreOrientationTime,
+  type GeocodedPlace,
+  type OrientPlaceFields,
+  type OrientTimeFields,
+} from "@/lib/orientation-scoring";
+import { scoreRetrograde } from "@/lib/retrograde-scoring";
 
-export type AddressTrial = {
-  name: boolean;
-  number: boolean;
-  street: boolean;
-  town: boolean;
-  county: boolean;
-};
+export type AddressTrial = AddressFields;
 
 const emptyAddress = (): AddressTrial => ({
-  name: false,
-  number: false,
-  street: false,
-  town: false,
-  county: false,
+  name: "",
+  number: "",
+  street: "",
+  town: "",
+  county: "",
 });
+
+export type WordListRecall = { transcript: string; score: number } | null;
 
 export interface Ace3State {
   // Attention
-  orientTime: Record<"day" | "date" | "month" | "year" | "season", boolean>;
-  orientPlace: Record<"floor" | "place" | "town" | "county" | "country", boolean>;
-  regLemon: boolean;
-  regKey: boolean;
-  regBall: boolean;
+  orientTime: OrientTimeFields;
+  orientPlace: OrientPlaceFields;
+  geoPlace: GeocodedPlace;
+  geoDenied: boolean;
+  registrationRecall: WordListRecall;
   serial7: string[];
   worldBackwards: string;
   // Memory
-  recallLemon: boolean;
-  recallKey: boolean;
-  recallBall: boolean;
-  retrograde: boolean[];
+  delayedWordRecall: WordListRecall;
+  retrograde: number[];
   anterograde: [AddressTrial, AddressTrial, AddressTrial];
   delayedRecall: AddressTrial;
   // Fluency
@@ -42,6 +45,7 @@ export interface Ace3State {
   repAbove: boolean;
   repNoIfs: boolean;
   naming: boolean[];
+  picturePointing: (string | null)[];
   readCloseEyes: boolean;
   writeSentence: boolean;
   writeNotes: string;
@@ -53,22 +57,20 @@ export interface Ace3State {
   clockNumbers: boolean;
   clockHands: boolean;
   dotScores: number[];
-  fragmentedScore: number;
+  fragmentedScore: number[];
   reset: () => void;
 }
 
 const initialState = (): Omit<Ace3State, "reset"> => ({
-  orientTime: { day: false, date: false, month: false, year: false, season: false },
-  orientPlace: { floor: false, place: false, town: false, county: false, country: false },
-  regLemon: false,
-  regKey: false,
-  regBall: false,
+  orientTime: { day: "", date: "", month: "", year: "", season: "" },
+  orientPlace: { floor: "", place: "", town: "", county: "", country: "" },
+  geoPlace: null,
+  geoDenied: false,
+  registrationRecall: null,
   serial7: ["", "", "", "", ""],
   worldBackwards: "",
-  recallLemon: false,
-  recallKey: false,
-  recallBall: false,
-  retrograde: [false, false, false, false],
+  delayedWordRecall: null,
+  retrograde: [0, 0, 0, 0],
   anterograde: [emptyAddress(), emptyAddress(), emptyAddress()],
   delayedRecall: emptyAddress(),
   fluencyPScore: 0,
@@ -79,6 +81,7 @@ const initialState = (): Omit<Ace3State, "reset"> => ({
   repAbove: false,
   repNoIfs: false,
   naming: Array(12).fill(false) as boolean[],
+  picturePointing: [null, null, null, null],
   readCloseEyes: false,
   writeSentence: false,
   writeNotes: "",
@@ -89,26 +92,32 @@ const initialState = (): Omit<Ace3State, "reset"> => ({
   clockNumbers: false,
   clockHands: false,
   dotScores: [0, 0, 0, 0],
-  fragmentedScore: 0,
+  fragmentedScore: [0,0,0,0],
 });
 
 export const SERIAL7_ANSWERS = [93, 86, 79, 72, 65];
 
-export function addressTrialScore(t: AddressTrial): number {
-  return [t.name, t.number, t.street, t.town, t.county].filter(Boolean).length;
+export { addressTrialScore };
+
+export function scorePicturePointing(selections: (string | null)[], correctIds: string[]): number {
+  return selections.reduce((sum, selected, i) => {
+    const correct = correctIds[i];
+    if (!correct || correct === "TODO") return sum;
+    return sum + (selected === correct ? 1 : 0);
+  }, 0);
 }
 
 export function computeAce3Scores(s: Omit<Ace3State, "reset">) {
   const attention =
-    Object.values(s.orientTime).filter(Boolean).length +
-    Object.values(s.orientPlace).filter(Boolean).length +
-    [s.regLemon, s.regKey, s.regBall].filter(Boolean).length +
+    scoreOrientationTime(s.orientTime) +
+    scoreOrientationPlace(s.orientPlace, s.geoPlace, s.geoDenied) +
+    (s.registrationRecall?.score ?? 0) +
     s.serial7.filter((v, i) => parseInt(v, 10) === SERIAL7_ANSWERS[i]).length +
     (s.worldBackwards.trim().toUpperCase() === "DLROW" ? 1 : 0);
 
   const memory =
-    [s.recallLemon, s.recallKey, s.recallBall].filter(Boolean).length +
-    s.retrograde.filter(Boolean).length +
+    (s.delayedWordRecall?.score ?? 0) +
+    scoreRetrograde(s.retrograde) +
     s.anterograde.reduce((sum, t) => sum + addressTrialScore(t), 0) +
     addressTrialScore(s.delayedRecall);
 
@@ -118,6 +127,11 @@ export function computeAce3Scores(s: Omit<Ace3State, "reset">) {
     [s.cmdPaper, s.cmdFold, s.cmdFloor].filter(Boolean).length +
     [s.repAbove, s.repNoIfs].filter(Boolean).length +
     s.naming.filter(Boolean).length +
+    s.picturePointing.filter((id, i) => {
+      const correctIds = ["naming-10", "naming-04", "naming-07", "TODO"];
+      const correct = correctIds[i];
+      return Boolean(correct && correct !== "TODO" && id === correct);
+    }).length +
     (s.readCloseEyes ? 1 : 0) +
     (s.writeSentence ? 1 : 0) +
     Math.min(7, s.comprehensionScore);
@@ -127,13 +141,13 @@ export function computeAce3Scores(s: Omit<Ace3State, "reset">) {
     Math.min(2, s.wireCubeScore) +
     [s.clockFace, s.clockNumbers, s.clockHands].filter(Boolean).length +
     s.dotScores.reduce((a, b) => a + Math.min(1, b), 0) +
-    Math.min(4, s.fragmentedScore);
+    s.fragmentedScore.reduce((a,b)=> a+ Math.min(1,b),0)
 
   return {
     attention: { got: attention, max: 18 },
     memory: { got: memory, max: 26 },
     fluency: { got: fluency, max: 14 },
-    language: { got: language, max: 26 },
+    language: { got: language, max: 30 },
     visuospatial: { got: visuospatial, max: 16 },
     total: attention + memory + fluency + language + visuospatial,
   };

@@ -25,10 +25,14 @@ import { saveAnswer, saveSession, clearAssessmentAnswers } from "@/lib/actions/a
 import { SectionHead } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Ace3View } from "@/components/assessment/Ace3View";
+import { MocaView } from "@/components/assessment/MocaView";
+import { SmmseView } from "@/components/assessment/SmmseView";
 import { AssessmentTimer } from "@/components/assessment/AssessmentTimer";
 import { AssessmentImageCard } from "@/components/assessment/AssessmentImageCard";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import toast from "react-hot-toast";
+import { useMocaStore } from "@/store/moca-store";
+import { useSmmseStore } from "@/store/smmse-store";
 
 const TAB_ICONS = [IconBrain, IconChartScatter, IconListCheck];
 
@@ -230,9 +234,12 @@ export function AssessmentsView() {
 
   const set = ASSESSMENT_SETS[activeAssessSet];
   const isAce3 = set.id === "ace3";
+  const isMoca = set.id === "moca";
+  const isSmmse = set.id === "smmse";
+  const usesDedicatedView = isAce3 || isMoca || isSmmse;
 
   useEffect(() => {
-    if (isLoaded && !isAce3) {
+    if (isLoaded && !usesDedicatedView) {
       restoreFromAnswers(set.id, set.questions);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -241,6 +248,8 @@ export function AssessmentsView() {
   const handleAnswer = useCallback(
     async (optIdx: number) => {
       const q = set.questions[qIdx];
+      if (!("opts" in q) || !("scores" in q) || !q.opts || !q.scores) return;
+      
       const score = q.scores[optIdx];
       const option = q.opts[optIdx];
       const key = questionKey(set.id, qIdx);
@@ -262,7 +271,8 @@ export function AssessmentsView() {
   const handleSkip = useCallback(async () => {
     const q = set.questions[qIdx];
     const key = questionKey(set.id, qIdx);
-    skipQuestion(q.domain, Math.max(...q.scores));
+    const maxScore = "scores" in q && q.scores ? Math.max(...q.scores) : 0;
+    skipQuestion(q.domain, maxScore);
     await saveAnswer(key, "__skipped__");
     useAssessmentStore.setState((s) => ({
       savedAnswers: { ...s.savedAnswers, [key]: "__skipped__" },
@@ -273,7 +283,7 @@ export function AssessmentsView() {
     setActiveAssessSet(idx);
     resetAssessment();
     const newSet = ASSESSMENT_SETS[idx];
-    if (newSet.id !== "ace3") {
+    if (newSet.id !== "ace3" && newSet.id !== "moca" && newSet.id !== "smmse") {
       restoreFromAnswers(newSet.id, newSet.questions);
     }
   };
@@ -286,10 +296,12 @@ export function AssessmentsView() {
     });
     setSavedAnswers(newSaved);
     resetAssessment();
+    if (set.id === "moca") useMocaStore.getState().reset();
+    if (set.id === "smmse") useSmmseStore.getState().reset();
     toast.success(`Retaking ${set.name}`);
   };
 
-  if (!isAce3 && !isLoaded) {
+  if (!usesDedicatedView && !isLoaded) {
     return (
       <div>
         <SectionHead
@@ -311,6 +323,32 @@ export function AssessmentsView() {
         />
         <AssessTabBar activeAssessSet={activeAssessSet} onSwitch={handleSwitchSet} />
         <Ace3View />
+      </div>
+    );
+  }
+
+  if (isMoca) {
+    return (
+      <div>
+        <SectionHead
+          title="Cognitive Assessments"
+          subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."
+        />
+        <AssessTabBar activeAssessSet={activeAssessSet} onSwitch={handleSwitchSet} />
+        <MocaView onReset={() => resetAssessment()} />
+      </div>
+    );
+  }
+
+  if (isSmmse) {
+    return (
+      <div>
+        <SectionHead
+          title="Cognitive Assessments"
+          subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."
+        />
+        <AssessTabBar activeAssessSet={activeAssessSet} onSwitch={handleSwitchSet} />
+        <SmmseView onReset={() => resetAssessment()} />
       </div>
     );
   }
@@ -350,7 +388,7 @@ export function AssessmentsView() {
 
   const q = set.questions[qIdx];
   const pct = (qIdx / set.questions.length) * 100;
-  const selectedIdx = getSelectedOptIdx(set.id, qIdx, q.opts);
+  const selectedIdx = "opts" in q ? getSelectedOptIdx(set.id, qIdx, q.opts) : -1;
 
   return (
     <div>
@@ -382,8 +420,9 @@ export function AssessmentsView() {
 
         <QuestionExtras q={q} setId={set.id} qIdx={qIdx} />
 
-        <div className="flex flex-col gap-2.5">
-          {q.opts.map((opt, i) => (
+        {"opts" in q && "scores" in q && Array.isArray(q.opts) && (
+          <div className="flex flex-col gap-2.5">
+            {q.opts.map((opt, i) => (
             <button
               key={i}
               onClick={() => handleAnswer(i)}
@@ -396,7 +435,8 @@ export function AssessmentsView() {
               {opt}
             </button>
           ))}
-        </div>
+          </div>
+        )}
         <div className="mt-5 flex justify-between items-center">
           <Button
             variant="secondary"

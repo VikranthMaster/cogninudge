@@ -7,14 +7,19 @@ import { Button } from "@/components/ui/Button";
 export function AssessmentTimer({
   seconds = 60,
   id,
+  onComplete,
+  onStart,
 }: {
   seconds?: number;
   id: string;
+  onComplete?: () => void;
+  onStart?: () => void;
 }) {
   const [remaining, setRemaining] = useState(seconds);
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const onCompleteCalledRef = useRef(false);
 
   const format = (s: number) => {
     const m = Math.floor(s / 60);
@@ -33,6 +38,8 @@ export function AssessmentTimer({
     setRemaining(seconds);
     setDone(false);
     setRunning(true);
+    onCompleteCalledRef.current = false;
+    onStart?.();
     intervalRef.current = setInterval(() => {
       setRemaining((r) => {
         if (r <= 1) {
@@ -45,9 +52,16 @@ export function AssessmentTimer({
         return r - 1;
       });
     }, 1000);
-  }, [seconds, stop]);
+  }, [seconds, stop, onComplete, onStart]);
 
   useEffect(() => () => stop(), [stop]);
+
+  useEffect(() => {
+    if (!done) return;
+    if (onCompleteCalledRef.current) return;
+    onCompleteCalledRef.current = true;
+    onComplete?.();
+  }, [done, onComplete]);
 
   return (
     <div className="flex items-center gap-3 my-3">

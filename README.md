@@ -18,9 +18,10 @@ Copy `.env.local.example` to `.env.local` and add your credentials:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+SCORING_SERVICE_URL=http://localhost:8008
 ```
 
-3. **Run database migration**
+3. **Run database migrations**
 
 Open the Supabase SQL Editor and run:
 
@@ -28,11 +29,52 @@ Open the Supabase SQL Editor and run:
 supabase/migrations/001_initial_schema.sql
 ```
 
-This creates `profiles`, `user_answers`, and `sessions_history` tables with Row Level Security policies, plus a `profile-images` storage bucket.
+Then manually review and run:
 
-4. **Start development server**
+```
+supabase/migrations/003_ai_scoring.sql
+```
+
+This creates `profiles`, `user_answers`, and `sessions_history` tables with Row Level Security policies, plus the `profile-images`, `assessment-audio`, `assessment-drawings`, and `assessment-photos` storage buckets and the AI scoring fields on `user_answers`.
+
+4. **Start local scoring stack**
+
+Pull the local Ollama text model (used for sentence and abstraction judging):
 
 ```bash
+ollama pull qwen2.5:7b
+```
+
+Install system dependencies for OCR (handwriting scoring):
+
+```bash
+# On Ubuntu/Debian
+sudo apt-get install tesseract-ocr
+
+# On macOS
+brew install tesseract
+```
+
+Start the scoring service from the sibling repo:
+
+```bash
+cd ../cogninudge-scoring-service
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --port 8008
+```
+
+> **Note:** On first launch, the scoring service downloads the CLIP model
+> (`openai/clip-vit-base-patch32`, ~600 MB) from Hugging Face. This is
+> cached locally in `~/.cache/huggingface` so subsequent starts are fast.
+> The first drawing-scoring request may be slow while this download
+> completes — this is normal, not a hang.
+
+5. **Start development server**
+
+```bash
+cd cogninudge
 npm run dev
 ```
 

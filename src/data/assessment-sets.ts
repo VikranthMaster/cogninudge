@@ -1,17 +1,78 @@
-export type AssessmentQuestion = {
+import { MOCA_MEMORY_WORDS } from "@/data/moca-constants";
+
+export type ResponseMode = "choice" | "voice" | "drawing" | "photo" | "text" | "custom";
+
+type BaseQuestion = {
   emoji: string;
   domain: string;
   q: string;
   sub: string;
-  opts: string[];
-  scores: number[];
   image?: string;
   imageInstruction?: string;
   timerSeconds?: number;
   scoreHint?: string;
-  manualScoreMax?: number;
   fluency?: boolean;
 };
+
+export type AssessmentQuestion =
+  | (BaseQuestion & {
+      responseMode: "choice";
+      opts: string[];
+      scores: number[];
+    })
+  | (BaseQuestion & {
+      responseMode: "voice";
+      voice: {
+        mode:
+          | "exact_phrase"
+          | "naming"
+          | "fluency"
+          | "sentence"
+          | "word_list_recall"
+          | "digit_sequence"
+          | "serial7_sequence"
+          | "abstraction"
+          | "spelled_word";
+        target?: string;
+        targets?: string[];
+        sequence?: number[];
+        acceptable?: string[];
+        unacceptable?: string[];
+        acceptableAlternates?: string[];
+        letter?: string;
+        category?: string;
+        maxScore: number;
+      };
+    })
+  | (BaseQuestion & {
+      responseMode: "drawing";
+      drawing: {
+        task: "pentagons" | "cube" | "clock" | "infinity";
+        targetTime?: string;
+        maxScore: number;
+      };
+    })
+  | (BaseQuestion & {
+      responseMode: "photo";
+    })
+  | (BaseQuestion & {
+      responseMode: "text";
+      text: {
+        clientSideScore?: boolean;
+        selfReported?: boolean;
+        maxScore: number;
+      };
+    })
+  | (BaseQuestion & {
+      responseMode: "custom";
+      opts?: string[];
+      scores?: number[];
+    })
+  | (BaseQuestion & {
+      responseMode?: undefined;
+      opts: string[];
+      scores: number[];
+    });
 
 export type AssessmentCutoff = {
   score: number;
@@ -48,182 +109,159 @@ export const ASSESSMENT_SETS: AssessmentSet[] = [
     ],
     questions: [],
   },
+  // MoCA max is 29 after removing vigilance (official MoCA is /30).
+  // Official cutoffs (≥26 = normal, etc.) were calibrated against a 30-point scale
+  // and should be re-examined before relying on them clinically at the new max.
+  // Thresholds below are provisional (scaled roughly for /29 internal testing only).
   {
     id: "moca",
     name: "MoCA",
     label: "Montreal Cognitive",
     icon: "ti-chart-scatter",
-    intro: "11 questions · ~10 min · Based on MoCA v8.1 (Nasreddine MD)",
+    intro: "12 items · ~10 min · Based on MoCA v8.1 (Nasreddine MD) · /29 (vigilance removed)",
     color: "var(--blue)",
-    maxScore: 30,
+    maxScore: 29,
     cutoffs: [
-      { score: 26, label: "Normal cognitive function", emoji: "🎉", cls: "green" },
-      { score: 18, label: "Mild cognitive concerns", emoji: "🔍", cls: "amber" },
+      // Provisional — official ≥26/30 does not translate directly to /29.
+      { score: 25, label: "Normal cognitive function", emoji: "🎉", cls: "green" },
+      { score: 17, label: "Mild cognitive concerns", emoji: "🔍", cls: "amber" },
       { score: 0, label: "Consider professional evaluation", emoji: "📋", cls: "red" },
     ],
     questions: [
       {
         emoji: "🗺️",
         domain: "Visuospatial / Executive",
-        q: "Using the figure below, draw a line connecting 1→A→2→B→3→C→4→D→5→E, alternating numbers and letters. How well could you complete this?",
-        sub: "Trail Making — alternate numbers and letters without lifting your pen.",
-        image: "/ace3/images/moca_trail.png",
-        imageInstruction: "Copy this onto paper, then connect alternating numbers and letters in order.",
-        opts: [
-          "I completed it perfectly without backtracking",
-          "I followed it with one small slip",
-          "I got confused between letters and numbers",
-          "I lost the thread quickly",
-        ],
-        scores: [1, 0, 0, 0],
+        q: "Connect the circles in the correct alternating order.",
+        sub: "Trail Making — 1 point only for the exact alternating sequence.",
+        responseMode: "custom",
       },
       {
         emoji: "🎲",
         domain: "Visuospatial — 3D",
-        q: "Copy this 3D cube onto paper — all lines correct, angles preserved, no extra lines. How did you do?",
-        sub: "A proper three-dimensional cube, not a flat square.",
+        q: "Copy this cube onto the canvas.",
+        sub: "Score 0–1 (MoCA cube is binary — not ACE-III's 0–2 wire cube).",
         image: "/ace3/images/moca_cube.png",
-        imageInstruction: "Try to copy this cube on paper before answering.",
-        opts: [
-          "I drew it accurately — lines and angles look right",
-          "Roughly right — I may have missed an angle or two",
-          "My version was flat or distorted",
-          "I found spatial drawing very difficult",
-        ],
-        scores: [1, 0, 0, 0],
+        imageInstruction: "Copy this cube.",
+        responseMode: "drawing",
+        drawing: {
+          task: "cube",
+          maxScore: 1,
+        },
       },
       {
         emoji: "🕐",
         domain: "Visuospatial — Clock",
-        q: "Draw a clock in your mind with all 12 numbers, then set the hands to ten past eleven. Are the contour, numbers, and hands all correct?",
-        sub: "Three separate points: contour, numbers placement, correct hands.",
-        opts: [
-          "All three correct — contour, numbers, and hands at 11:10",
-          "Two of the three right",
-          "One part correct",
-          "Couldn't picture it clearly",
-        ],
-        scores: [3, 2, 1, 0],
+        q: "Draw a clock. Put in all the numbers, and set the hands to ten past eleven.",
+        sub: "Contour, numbers, and hands — up to 3 points.",
+        responseMode: "drawing",
+        drawing: {
+          task: "clock",
+          targetTime: "10 past 11",
+          maxScore: 3,
+        },
       },
       {
         emoji: "🦁",
         domain: "Naming",
-        q: "Look at the animals below. Can you name the lion, rhinoceros, and camel?",
-        sub: "Less common animals — tests word retrieval.",
-        image: "/ace3/images/moca_naming.png",
-        imageInstruction: "Look at each animal and say its name out loud.",
-        opts: [
-          "I named all three instantly",
-          "I got two, stumbled on one",
-          "I only remembered one name",
-          "I struggled with all of them",
-        ],
-        scores: [3, 2, 1, 0],
+        q: "Name each animal you see.",
+        sub: "1 point per animal. Total /3.",
+        responseMode: "voice",
+        voice: {
+          mode: "naming",
+          maxScore: 3,
+        },
       },
       {
         emoji: "📝",
         domain: "Memory",
-        q: "Five words: Face · Velvet · Church · Daisy · Red. Read them once, cover the screen. How many can you recall right now?",
-        sub: "You'll be asked again at the end — try to hold them.",
-        opts: ["Five out of five", "Three or four", "One or two", "None came back"],
-        scores: [5, 3, 1, 0],
+        q: "This is a memory test. Listen carefully, then repeat the words. Remember them for later.",
+        sub: "Two trials. Transcripts are for reference only — no points.",
+        responseMode: "custom",
       },
       {
         emoji: "🔢",
         domain: "Attention — Digits",
-        q: "Forward: 2-1-8-5-4. Backward: 7-4-2. Could you repeat the forward sequence correctly, and then say the backward sequence in reverse?",
-        sub: "Two separate tasks — forward then backward.",
-        opts: [
-          "Both correct",
-          "Forward yes, backward no",
-          "Got the shorter one only",
-          "Neither sequence",
-        ],
-        scores: [2, 1, 0, 0],
-      },
-      {
-        emoji: "⚡",
-        domain: "Attention — Vigilance",
-        q: "In a string of random letters, every time you hear 'A' you tap. If the sequence went F-B-A-C-M-N-A-A-J — how many errors would you likely make?",
-        sub: "Testing sustained attention — tapping only on A.",
-        opts: [
-          "Zero or one error — I stay focused",
-          "Two or three errors",
-          "Several — my attention drifts",
-          "I'd lose track of the rule entirely",
-        ],
-        scores: [1, 0, 0, 0],
+        q: "Listen to the numbers, then repeat them exactly as you heard them. Then listen again and say them in reverse order.",
+        sub: "Forward + backward. Total /2.",
+        responseMode: "voice",
+        voice: {
+          mode: "digit_sequence",
+          maxScore: 2,
+        },
       },
       {
         emoji: "🧮",
         domain: "Attention — Serial 7s",
-        q: "100 minus 7 is 93 — keep going four more times. How many of the five subtractions did you get right? (93 · 86 · 79 · 72 · 65)",
-        sub: "Mental arithmetic only.",
-        opts: [
-          "Four or five correct",
-          "Two or three correct",
-          "Exactly one",
-          "None — serial subtraction isn't my thing",
-        ],
-        scores: [3, 2, 1, 0],
+        q: "Starting at 100, keep subtracting 7 out loud.",
+        sub: "Scored with carry-forward rule (0–3 points).",
+        responseMode: "voice",
+        voice: {
+          mode: "serial7_sequence",
+          maxScore: 3,
+        },
       },
       {
         emoji: "💬",
-        domain: "Language",
-        q: 'Repeat exactly: "I only know that John is the one to help today." Then: "The cat always hid under the couch when dogs were in the room."',
-        sub: "Word-perfect — order, tense, and every word matters.",
-        opts: [
-          "Both sentences perfectly repeated",
-          "One sentence correctly, one had errors",
-          "Partial on both",
-          "Neither repeated accurately",
-        ],
-        scores: [2, 1, 0, 0],
+        domain: "Language — Repetition",
+        q: "Listen to each sentence, then repeat it exactly.",
+        sub: "Strict exact match — any change scores 0 for that sentence. Total /2.",
+        responseMode: "voice",
+        voice: {
+          mode: "exact_phrase",
+          maxScore: 2,
+        },
       },
       {
         emoji: "🔤",
         domain: "Language — Fluency",
-        q: "Say as many words starting with the letter F as you can in 60 seconds. (No proper nouns or numbers)",
-        sub: "Use the timer below. Aim for 11 or more — that's the clinical threshold.",
-        timerSeconds: 60,
-        fluency: true,
-        scoreHint: "≥11 words = 1 pt | <11 words = 0 pts",
-        opts: [
-          "11 or more words, no problem",
-          "7 to 10 words",
-          "3 to 6 words",
-          "Fewer than 3 — words starting with F deserted me",
-        ],
-        scores: [1, 0, 0, 0],
+        q: "Say as many words starting with the letter F as you can in 60 seconds.",
+        sub: "No proper nouns or numbers. Auto-scored when the timer ends (≥11 = 1 pt).",
+        responseMode: "custom",
       },
       {
         emoji: "🚂",
-        domain: "Abstraction & Orientation",
-        q: "A train and a bicycle have something in common — what category? Then: a ruler and a watch — what do they share?",
-        sub: "Abstraction (2 pts) + Orientation (6 pts): date, month, year, day, place, city.",
-        image: "/ace3/images/moca_abstract.png",
-        imageInstruction: "Think about what a train and bicycle share, then a ruler and watch.",
-        opts: [
-          "Both categories correct AND full date/location",
-          "One category + most orientation",
-          "Mixed — some right, some blank",
-          "Very few of these came easily",
-        ],
-        scores: [8, 5, 2, 0],
+        domain: "Abstraction",
+        q: "How are these things alike?",
+        sub: "Practice example (orange–banana → fruits) is not scored. Total /2.",
+        responseMode: "text",
+        text: { clientSideScore: false, maxScore: 2 },
+      },
+      {
+        emoji: "🧠",
+        domain: "Delayed Recall",
+        q: "Earlier you heard a list of words. Say as many as you can remember.",
+        sub: "Spontaneous recall only — no cues. Score 0–5.",
+        responseMode: "voice",
+        voice: {
+          mode: "word_list_recall",
+          targets: [...MOCA_MEMORY_WORDS],
+          maxScore: 5,
+        },
+      },
+      {
+        emoji: "🧭",
+        domain: "Orientation",
+        q: "What is today's date, month, year, and day? What place are you in, and what city?",
+        sub: "Orientation is scored out of 6.",
+        responseMode: "text",
+        text: { clientSideScore: true, maxScore: 6 },
       },
     ],
   },
+  // SMMSE max stays 30: Q8 (repetition) is shown but not scored in this digital
+  // adaptation; Q11 (pentagon copy) is included. Official cutoffs assume /30 —
+  // re-check against Molloy et al. before treating bands as clinical.
   {
     id: "smmse",
     name: "SMMSE",
     label: "Standardised Mini-Mental",
     icon: "ti-list-check",
-    intro: "10 questions · ~7 min · Based on SMMSE (Molloy et al., 1991)",
+    intro: "11 items · ~10 min · Based on SMMSE (Molloy et al., 1991)",
     color: "var(--purple)",
     maxScore: 30,
     cutoffs: [
-      { score: 24, label: "No cognitive impairment", emoji: "🌿", cls: "green" },
-      { score: 18, label: "Mild cognitive impairment", emoji: "🔍", cls: "amber" },
+      { score: 25, label: "No cognitive impairment", emoji: "🌿", cls: "green" },
+      { score: 19, label: "Mild cognitive impairment", emoji: "🔍", cls: "amber" },
       { score: 0, label: "Consider professional evaluation", emoji: "📋", cls: "red" },
     ],
     questions: [
@@ -232,122 +270,105 @@ export const ASSESSMENT_SETS: AssessmentSet[] = [
         domain: "Orientation — Time",
         q: "What year is it? What season? What month? Today's date? What day of the week?",
         sub: "Five separate facts about time. The SMMSE allows 10 seconds per answer.",
-        opts: ["All five accurate", "Four correct", "Two or three", "One or none"],
-        scores: [5, 3, 1, 0],
+        responseMode: "text",
+        text: { clientSideScore: true, maxScore: 5 },
       },
       {
         emoji: "🏠",
         domain: "Orientation — Place",
         q: "What country are you in? What state? What city or town? What is the street address or building name? What room or floor are you on?",
         sub: "Five facts about your exact location right now.",
-        opts: [
-          "All five without hesitation",
-          "Got four",
-          "Two or three",
-          "One or none — location feels hazy",
-        ],
-        scores: [5, 3, 1, 0],
+        responseMode: "text",
+        text: { clientSideScore: true, maxScore: 5 },
       },
       {
         emoji: "⚽",
         domain: "Registration",
-        q: "Three words to remember: Ball · Car · Man. Can you repeat all three back right now?",
+        q: "Listen to three words, then repeat them back.",
         sub: "Say them aloud if possible. Only the first attempt counts.",
-        opts: [
-          "All three on the first try",
-          "Two out of three",
-          "One of them",
-          "None — please could you repeat them?",
-        ],
-        scores: [3, 2, 1, 0],
+        responseMode: "voice",
+        voice: {
+          mode: "word_list_recall",
+          targets: ["ball", "car", "man"],
+          maxScore: 3,
+        },
       },
       {
         emoji: "🔡",
         domain: "Attention — Spelling",
-        q: "Spell the word WORLD. Now spell it backwards (D-L-R-O-W). How many letters did you place in the correct reverse position?",
-        sub: "The SMMSE uses backwards spelling rather than serial 7s.",
-        opts: [
-          "All five in the right order (DLROW)",
-          "Four correct",
-          "Two or three",
-          "One or zero",
-        ],
-        scores: [5, 4, 2, 0],
+        q: "Spell the word WORLD backwards.",
+        sub: "Speak each letter aloud. The SMMSE uses backwards spelling rather than serial 7s.",
+        responseMode: "voice",
+        voice: {
+          mode: "spelled_word",
+          target: "DLROW",
+          maxScore: 5,
+        },
       },
       {
         emoji: "🧠",
         domain: "Recall",
-        q: "Earlier I asked you to remember: Ball, Car, Man. How many of those three words can you recall right now?",
+        q: "Earlier you heard three words. How many can you recall right now?",
         sub: "No hints — pure free recall.",
-        opts: ["All three", "Two of them", "Just one", "None — they've gone"],
-        scores: [3, 2, 1, 0],
+        responseMode: "voice",
+        voice: {
+          mode: "word_list_recall",
+          targets: ["ball", "car", "man"],
+          maxScore: 3,
+        },
       },
       {
         emoji: "⌚",
-        domain: "Language — Naming",
-        q: "What is a wristwatch called? What is a pencil called?",
-        sub: "The SMMSE is strict: 'wristwatch' or 'watch' only; 'pencil' only (not 'pen').",
-        opts: [
-          "Both named correctly without pausing",
-          "Got one, hesitated on the other",
-          "Described them but couldn't name them",
-          "Naming familiar objects is difficult for me",
-        ],
-        scores: [2, 1, 0, 0],
+        domain: "Language — Naming 1",
+        q: "What is this called?",
+        sub: "Type the name of the object shown.",
+        responseMode: "text",
+        text: { clientSideScore: true, maxScore: 1 },
+      },
+      {
+        emoji: "✏️",
+        domain: "Language — Naming 2",
+        q: "What is this called?",
+        sub: "Type the name of the object shown.",
+        responseMode: "text",
+        text: { clientSideScore: true, maxScore: 1 },
       },
       {
         emoji: "🗣️",
         domain: "Language — Repetition",
-        q: 'Repeat this phrase exactly: "No ifs, ands, or buts."',
-        sub: "Must be exact — even 'No ifs or buts' scores zero.",
-        opts: [
-          "Perfect repetition",
-          "Close but one word wrong",
-          "Several errors",
-          "Couldn't repeat it",
-        ],
-        scores: [1, 0, 0, 0],
+        q: 'Repeat this phrase: "No ifs, ands, or buts."',
+        sub: "Shown for fidelity to the paper SMMSE — not scored in this digital version.",
+        responseMode: "custom",
       },
       {
         emoji: "👁️",
         domain: "Language — Reading",
-        q: "If I put a large printed card in front of you that said CLOSE YOUR EYES — would you read it and physically close your eyes?",
-        sub: "The action must follow — reading aloud without closing eyes scores zero.",
-        opts: [
-          "Yes — I'd read it and close my eyes",
-          "I'd read it aloud but might forget to act",
-          "I'd be unsure what to do",
-          "I find following written instructions difficult",
-        ],
-        scores: [1, 0, 0, 0],
+        q: "Read the words on this page and do what it says",
+        sub: "CLOSE YOUR EYES",
+        image: "/ace3/images/close_your_eyes.png",
+        imageInstruction: "Read the instruction and follow it.",
+        responseMode: "text",
+        text: { clientSideScore: true, selfReported: true, maxScore: 1 },
       },
       {
-        emoji: "✏️",
+        emoji: "✍️",
         domain: "Language — Writing",
-        q: "Write any complete sentence that makes sense — it must have a subject and a verb. Spelling errors don't matter.",
-        sub: "Spontaneous — don't dictate. Any sensible sentence counts.",
-        opts: [
-          "Wrote a clear, complete sentence easily",
-          "Produced something, but it needed effort",
-          "Only fragments — not quite a full sentence",
-          "Writing a sentence is very hard right now",
-        ],
-        scores: [1, 0, 0, 0],
+        q: "Write a complete sentence on paper and photograph it.",
+        sub: "Any sensible sentence with a subject and verb counts. Spelling errors don't matter.",
+        responseMode: "photo",
       },
       {
         emoji: "🔷",
-        domain: "Visuospatial & Praxis",
-        q: "Copy the overlapping pentagons below onto paper, then try the three-step command: take paper in your non-dominant hand, fold in half, place on floor.",
-        sub: "Drawing (1pt) + three-step command (3pts) = 4 pts total.",
+        domain: "Visuospatial — Drawing",
+        q: "Copy the overlapping pentagons below.",
+        sub: "Score 0–1 based on similarity to the reference (PDF: Score 0–1).",
         image: "/ace3/images/smmse_pentagons.png",
-        imageInstruction: "Copy the shape on paper, then complete the paper-folding steps.",
-        opts: [
-          "I drew it correctly AND completed all three paper steps",
-          "I got the drawing and two paper steps",
-          "I got one or two things right",
-          "Very difficult — minimal success",
-        ],
-        scores: [4, 2, 1, 0],
+        imageInstruction: "Copy this design onto the canvas.",
+        responseMode: "drawing",
+        drawing: {
+          task: "pentagons",
+          maxScore: 1,
+        },
       },
     ],
   },

@@ -6,8 +6,8 @@ import {
   clearAssessmentLocalStorage,
   resetAssessmentStores,
 } from "@/lib/assessment-local";
+import { createClient } from "@/lib/supabase/client";
 import { useAssessmentStore } from "@/store/app-store";
-import { getUserAnswers, purgeLegacyAssessmentAnswers } from "@/lib/actions/answers";
 
 const VALID_SET_IDS = new Set(["ace3", "moca", "smmse"]);
 
@@ -38,16 +38,25 @@ export function AssessmentUserSync({ userId }: { userId: string }) {
     }
 
     let cancelled = false;
+    const supabase = createClient();
 
     (async () => {
       useAssessmentStore.getState().setLoaded(false);
 
-      await purgeLegacyAssessmentAnswers();
+      await supabase
+        .from("user_answers")
+        .delete()
+        .eq("user_id", userId)
+        .like("question", "mmse:%");
 
-      const answers = await getUserAnswers();
+      const { data: answers } = await supabase
+        .from("user_answers")
+        .select("question, selected_option")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: true });
       if (cancelled) return;
 
-      useAssessmentStore.getState().setSavedAnswers(answersToMap(answers));
+      useAssessmentStore.getState().setSavedAnswers(answersToMap(answers ?? []));
       useAssessmentStore.getState().setLoaded(true);
     })();
 
