@@ -5,6 +5,8 @@ python-multipart
 requests
 pydantic
 transformers
-torch
 pillow
 pytesseract
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
