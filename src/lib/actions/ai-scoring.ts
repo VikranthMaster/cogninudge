@@ -60,25 +60,6 @@ const DRAWING_REFERENCE_FILES: Record<DrawingConfig["task"], string> = {
 };
 
 function getReferenceImagePath(drawingConfig: DrawingConfig, setId: string): string {
-  // MoCA clock (10 past 11) uses a dedicated generated reference; ACE clock keeps clock_1110.
-  if (drawingConfig.task === "clock" && drawingConfig.targetTime === "10 past 11") {
-    return path.join(
-      process.cwd(),
-      "public",
-      "ace3",
-      "images",
-      "moca",
-      "clock_10_11_reference.png"
-    );
-  }
-  // MoCA cube is 0–1 and uses moca_cube.png; ACE-III wire cube (0–2) keeps wire_cube.png.
-  if (drawingConfig.task === "cube" && drawingConfig.maxScore === 1) {
-    return path.join(process.cwd(), "public", "ace3", "images", "moca_cube.png");
-  }
-  // SMMSE shows smmse_pentagons.png; ACE-III shows pentagons.png — match the on-screen figure.
-  if (drawingConfig.task === "pentagons" && setId === "smmse") {
-    return path.join(process.cwd(), "public", "ace3", "images", "smmse_pentagons.png");
-  }
   const filename = DRAWING_REFERENCE_FILES[drawingConfig.task];
   if (!filename) throw new Error(`No reference image configured for task: ${drawingConfig.task}`);
   return path.join(process.cwd(), "public", "ace3", "images", filename);

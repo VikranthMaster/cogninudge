@@ -25,16 +25,12 @@ import { saveAnswer, saveSession, clearAssessmentAnswers } from "@/lib/actions/a
 import { SectionHead } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Ace3View } from "@/components/assessment/Ace3View";
-import { MocaView } from "@/components/assessment/MocaView";
-import { SmmseView } from "@/components/assessment/SmmseView";
 import { AssessmentTimer } from "@/components/assessment/AssessmentTimer";
 import { AssessmentImageCard } from "@/components/assessment/AssessmentImageCard";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import toast from "react-hot-toast";
-import { useMocaStore } from "@/store/moca-store";
-import { useSmmseStore } from "@/store/smmse-store";
 
-const TAB_ICONS = [IconBrain, IconChartScatter, IconListCheck];
+const TAB_ICONS = [IconBrain];
 
 function AssessTabBar({
   activeAssessSet,
@@ -206,8 +202,7 @@ function AssessmentResult({
         <div className="mt-5 p-3.5 bg-blue-light rounded-[10px] text-xs text-[#0C447C] text-left">
           <IconInfoCircle size={14} className="inline mr-1" />
           <strong>Clinical note:</strong> These tools are adapted for digital self-report and cannot
-          replace in-person clinical assessment. ACE-III: © Cambridge University Press. MoCA: © Z.
-          Nasreddine MD, www.mocatest.org. SMMSE: Molloy et al. (1991).
+          replace in-person clinical assessment. ACE-III: © Cambridge University Press.
         </div>
       </div>
     </div>
@@ -234,9 +229,7 @@ export function AssessmentsView() {
 
   const set = ASSESSMENT_SETS[activeAssessSet];
   const isAce3 = set.id === "ace3";
-  const isMoca = set.id === "moca";
-  const isSmmse = set.id === "smmse";
-  const usesDedicatedView = isAce3 || isMoca || isSmmse;
+  const usesDedicatedView = isAce3;
 
   useEffect(() => {
     if (isLoaded && !usesDedicatedView) {
@@ -283,7 +276,7 @@ export function AssessmentsView() {
     setActiveAssessSet(idx);
     resetAssessment();
     const newSet = ASSESSMENT_SETS[idx];
-    if (newSet.id !== "ace3" && newSet.id !== "moca" && newSet.id !== "smmse") {
+    if (newSet.id !== "ace3") {
       restoreFromAnswers(newSet.id, newSet.questions);
     }
   };
@@ -296,14 +289,12 @@ export function AssessmentsView() {
     });
     setSavedAnswers(newSaved);
     resetAssessment();
-    if (set.id === "moca") useMocaStore.getState().reset();
-    if (set.id === "smmse") useSmmseStore.getState().reset();
     toast.success(`Retaking ${set.name}`);
   };
 
   if (!usesDedicatedView && !isLoaded) {
     return (
-      <div>
+      <div className="max-w-4xl mx-auto w-full">
         <SectionHead
           title="Cognitive Assessments"
           subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."
@@ -316,39 +307,13 @@ export function AssessmentsView() {
 
   if (isAce3) {
     return (
-      <div>
+      <div className="max-w-4xl mx-auto w-full">
         <SectionHead
           title="Cognitive Assessments"
           subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."
         />
         <AssessTabBar activeAssessSet={activeAssessSet} onSwitch={handleSwitchSet} />
         <Ace3View />
-      </div>
-    );
-  }
-
-  if (isMoca) {
-    return (
-      <div>
-        <SectionHead
-          title="Cognitive Assessments"
-          subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."
-        />
-        <AssessTabBar activeAssessSet={activeAssessSet} onSwitch={handleSwitchSet} />
-        <MocaView onReset={() => resetAssessment()} />
-      </div>
-    );
-  }
-
-  if (isSmmse) {
-    return (
-      <div>
-        <SectionHead
-          title="Cognitive Assessments"
-          subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."
-        />
-        <AssessTabBar activeAssessSet={activeAssessSet} onSwitch={handleSwitchSet} />
-        <SmmseView onReset={() => resetAssessment()} />
       </div>
     );
   }
@@ -391,7 +356,7 @@ export function AssessmentsView() {
   const selectedIdx = "opts" in q ? getSelectedOptIdx(set.id, qIdx, q.opts) : -1;
 
   return (
-    <div>
+    <div className="max-w-4xl mx-auto w-full">
       <SectionHead
         title="Cognitive Assessments"
         subtitle="Validated screening tools adapted for self-report. Results are indicative only — always consult a clinician."

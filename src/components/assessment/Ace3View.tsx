@@ -386,7 +386,7 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
   };
 
   return (
-    <div className="max-w-[720px]">
+    <div className="max-w-4xl mx-auto w-full">
       <div className="bg-card border border-border rounded-2xl p-6 mb-4">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
           <h3 className="font-serif text-xl text-text">ACE-III Self-Assessment</h3>
