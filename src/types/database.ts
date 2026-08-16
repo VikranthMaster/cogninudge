@@ -9,6 +9,7 @@ export type Profile = {
   email: string | null;
   profile_image: string | null;
   about: string | null;
+  intake_completed: boolean | null;
   created_at: string;
   updated_at: string;
 };

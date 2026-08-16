@@ -7,9 +7,10 @@ export const RETROGRADE_ANSWERS = {
 } as const;
 
 export const ADDRESS_TARGET = {
-  name: "Sunil Kumar Singh",
+  firstName: "Sunil",
+  lastName: "Singh",
   number: "52",
   street: "Station Road",
   town: "Gandhinagar",
-  county: "Allahabad",
+  city: "Allahabad",
 };

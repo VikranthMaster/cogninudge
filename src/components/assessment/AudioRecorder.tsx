@@ -41,12 +41,20 @@ function formatDuration(totalSeconds: number) {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
+type ScoredResult = {
+  transcript: string;
+  score: number;
+  max: number;
+  detail: unknown;
+};
+
 export function AudioRecorder({
   setId,
   qIdx,
   voiceConfig,
   label,
   onScored,
+  mapDisplayScore,
   showScore = true,
   startDisabled = false,
   stopSignal = 0,
@@ -55,12 +63,9 @@ export function AudioRecorder({
   qIdx: string | number;
   voiceConfig: VoiceConfig;
   label?: string;
-  onScored?: (result: {
-    transcript: string;
-    score: number;
-    max: number;
-    detail: unknown;
-  }) => void;
+  onScored?: (result: ScoredResult) => void;
+  /** Override badge score/max while still passing the raw result to onScored. */
+  mapDisplayScore?: (result: ScoredResult) => { score: number; max: number };
   showScore?: boolean;
   startDisabled?: boolean;
   stopSignal?: number;
@@ -69,12 +74,7 @@ export function AudioRecorder({
   const [isRecording, setIsRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
-  const [result, setResult] = useState<{
-    transcript: string;
-    score: number;
-    max: number;
-    detail: unknown;
-  } | null>(null);
+  const [result, setResult] = useState<ScoredResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -200,11 +200,13 @@ export function AudioRecorder({
 
       {isPending && <p className="text-sm text-muted">Transcribing and scoring...</p>}
 
-      {result && showScore && (
+      {result && showScore && (() => {
+        const display = mapDisplayScore ? mapDisplayScore(result) : result;
+        return (
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Badge variant="blue">
-              {result.score} / {result.max}
+              {display.score} / {display.max}
             </Badge>
             <span className="text-xs text-muted">Automatic voice score</span>
           </div>
@@ -212,7 +214,8 @@ export function AudioRecorder({
             <strong>Transcript:</strong> {result.transcript || "(empty transcript)"}
           </p>
         </div>
-      )}
+        );
+      })()}
 
       {error && (
         <div className="mt-2 flex items-center gap-2">

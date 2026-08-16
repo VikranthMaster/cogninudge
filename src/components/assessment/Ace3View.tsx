@@ -12,6 +12,7 @@ import { AudioRecorder } from "@/components/assessment/AudioRecorder";
 import { DrawingCanvas } from "@/components/assessment/DrawingCanvas";
 import { PictureChoiceQuestion } from "@/components/assessment/PictureChoiceQuestion";
 import { SpeakerButton } from "@/components/assessment/SpeakerButton";
+import { ThreeStepCommand } from "@/components/assessment/ThreeStepCommand";
 import {
   useAce3Store,
   computeAce3Scores,
@@ -20,6 +21,7 @@ import {
   SERIAL7_ANSWERS,
 } from "@/store/ace3-store";
 import { scoreOrientationPlace, scoreOrientationTime } from "@/lib/orientation-scoring";
+import { saveAnswer } from "@/lib/actions/answers";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import type { AssessmentCutoff } from "@/data/assessment-sets";
@@ -84,26 +86,26 @@ const ORIENT_PLACE_LABELS = {
   country: "Country",
 } as const;
 
+const REGISTRATION_REMINDER =
+  "Try to remember them because I'm going to ask you later.";
 
-function ace3PFluencyScore(count: number) {
-  if (count >= 18) return 7;
-  if (count >= 14) return 6;
-  if (count >= 11) return 5;
-  if (count >= 8) return 4;
-  if (count >= 6) return 3;
-  if (count >= 4) return 2;
-  if (count >= 2) return 1;
-  return 0;
+function scoreWorldBackwards(result: { score: number; max: number; transcript: string }) {
+  const allLettersCorrect = result.max > 0 && result.score === result.max;
+  const normalized = result.transcript.replace(/\s+/g, "").toUpperCase();
+  return allLettersCorrect || normalized === "DLROW" ? 1 : 0;
 }
 
-function ace3AnimalFluencyScore(count: number) {
-  if (count >= 22) return 7;
-  if (count >= 17) return 6;
-  if (count >= 14) return 5;
-  if (count >= 11) return 4;
-  if (count >= 9) return 3;
-  if (count >= 7) return 2;
-  if (count >= 5) return 1;
+
+/** Unified fluency scoring table from the Indian-English ACE-III PDF.
+ *  Same table for both P-words and Animals. */
+function ace3FluencyScore(count: number) {
+  if (count > 14) return 7;
+  if (count >= 11) return 6;
+  if (count >= 8) return 5;
+  if (count >= 6) return 4;
+  if (count >= 3) return 3;
+  if (count === 2) return 2;
+  if (count === 1) return 1;
   return 0;
 }
 
@@ -206,7 +208,7 @@ function CheckRow({
   );
 }
 
-const correctNumber = [8,10,7,9]
+const correctNumber = [8, 10, 7, 9]
 
 
 function AddressFields({
@@ -214,20 +216,31 @@ function AddressFields({
   onChange,
   label,
   onBegin,
+  showScore = false,
 }: {
   trial: AddressTrial;
   onChange: (t: AddressTrial) => void;
   label: string;
   onBegin?: () => void;
+  showScore?: boolean;
 }) {
-  const fields: (keyof AddressTrial)[] = ["name", "number", "street", "town", "county"];
-  const labels = ["Name", "Number", "Street", "Town", "County"];
+  const fields: (keyof AddressTrial)[] = [
+    "firstName",
+    "lastName",
+    "number",
+    "street",
+    "town",
+    "city",
+  ];
+  const labels = ["First name", "Last name", "House number", "Street", "Area/Town", "City"];
 
   return (
     <div className="mb-4 p-3 bg-faint rounded-lg">
       <div className="flex justify-between items-center mb-2">
         <span className="text-sm font-medium">{label}</span>
-        <span className="text-xs font-semibold text-brand">{addressTrialScore(trial)} / 7</span>
+        {showScore && (
+          <span className="text-xs font-semibold text-brand">{addressTrialScore(trial)} / 7</span>
+        )}
       </div>
       {fields.map((f, i) => (
         <NoSuggestInput
@@ -360,6 +373,12 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
     const next = [...store.anterograde] as [AddressTrial, AddressTrial, AddressTrial];
     next[idx] = trial;
     useAce3Store.setState({ anterograde: next });
+    if (idx === 2) {
+      void saveAnswer(
+        "ace3:anterograde-trial-3",
+        JSON.stringify({ ...trial, score: addressTrialScore(trial) })
+      );
+    }
   };
 
   const hideAddressCard = () => {
@@ -446,8 +465,7 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
 
         <h4 className="text-sm font-semibold mt-4 mb-2">Registration (3 pts)</h4>
         <p className="text-[13px] text-muted mb-2">
-          Press play to hear the words, then record yourself repeating all three. Do this for each trial.
-          Only Trial 1 is scored — Trials 2–3 help you learn the words for later recall.
+          Press play to hear the words, then record yourself repeating all three. Remember the three words i'll ask you again later
         </p>
         {[1, 2, 3].map((trial) => (
           <div key={trial} className="mb-3 p-3 rounded-xl bg-faint border border-border">
@@ -476,6 +494,10 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
                 }
               }}
             />
+            <div className="mt-3 flex items-start gap-2 rounded-lg border border-border bg-white px-3 py-2">
+              <p className="flex-1 text-[13px] text-muted italic">{REGISTRATION_REMINDER}</p>
+              <SpeakerButton words={[REGISTRATION_REMINDER]} label="Play" />
+            </div>
           </div>
         ))}
 
@@ -493,27 +515,40 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
                   next[i] = e.target.value;
                   useAce3Store.setState({ serial7: next });
                 }}
-                className={`w-16 px-2 py-1 border rounded-md text-sm ${
-                  store.serial7[i] && parseInt(store.serial7[i], 10) === ans
-                    ? "border-brand bg-brand-light"
-                    : "border-border"
-                }`}
+                className={`w-16 px-2 py-1 border rounded-md text-sm ${store.serial7[i] && parseInt(store.serial7[i], 10) === ans
+                  ? "border-brand bg-brand-light"
+                  : "border-border"
+                  }`}
               />
             </label>
           ))}
         </div>
 
         <h4 className="text-sm font-semibold mt-4 mb-2">Spell WORLD backwards (1 pt)</h4>
-        <input
-          type="text"
-          value={store.worldBackwards}
-          onChange={(e) => useAce3Store.setState({ worldBackwards: e.target.value })}
-          placeholder="Type WORLD spelled backwards..."
-          className={`w-full max-w-xs px-3 py-2 border rounded-lg text-sm ${
-            store.worldBackwards.trim().toUpperCase() === "DLROW"
-              ? "border-brand bg-brand-light"
-              : "border-border"
-          }`}
+        <p className="text-[13px] text-muted mb-2">
+          Speak each letter of WORLD spelled backwards aloud.
+        </p>
+        <AudioRecorder
+          setId="ace3"
+          qIdx="world-backwards"
+          label="Spell WORLD backwards"
+          voiceConfig={{
+            mode: "spelled_word",
+            target: "DLROW",
+            maxScore: 1,
+          }}
+          mapDisplayScore={(result) => ({
+            score: scoreWorldBackwards(result),
+            max: 1,
+          })}
+          onScored={(result) => {
+            useAce3Store.setState({
+              worldBackwards: {
+                transcript: result.transcript,
+                score: scoreWorldBackwards(result),
+              },
+            });
+          }}
         />
       </Section>
 
@@ -573,7 +608,12 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
           Score: {store.retrograde.reduce((a, b) => a + b, 0)} / 4
         </p>
 
-        <h4 className="text-sm font-semibold mt-4 mb-2">Name and address recall (7 pts per trial)</h4>
+        <h4 className="text-sm font-semibold mt-4 mb-2">Name and address recall (7 pts — Trial 3 only)</h4>
+        <p className="text-[13px] text-muted mb-2">
+          I&apos;m going to give you a name and address and I&apos;d like you to repeat the name and
+          address after me. So you have a chance to learn, we&apos;ll be doing that 3 times. I&apos;ll
+          ask you the name and address later.
+        </p>
         {!addressCardHidden && (
           <AssessmentImageCard
             src="/ace3/images/address_card.png"
@@ -585,28 +625,22 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
           trial={store.anterograde[0]}
           onChange={(t) => updateTrial(0, t)}
           onBegin={hideAddressCard}
-          label="Trial 1 — how much did I remember?"
+          label="Trial 1"
         />
         <AddressFields
           trial={store.anterograde[1]}
           onChange={(t) => updateTrial(1, t)}
           onBegin={hideAddressCard}
-          label="Trial 2 — how much did I remember?"
+          label="Trial 2"
         />
         <AddressFields
           trial={store.anterograde[2]}
           onChange={(t) => updateTrial(2, t)}
           onBegin={hideAddressCard}
-          label="Trial 3 — how much did I remember?"
+          label="Trial 3"
+          showScore
         />
 
-        <h4 className="text-sm font-semibold mt-4 mb-2">Delayed recall (7 pts)</h4>
-        <p className="text-[13px] text-muted mb-2">After completing other sections, try the name and address again:</p>
-        <AddressFields
-          trial={store.delayedRecall}
-          onChange={(t) => useAce3Store.setState({ delayedRecall: t })}
-          label="Delayed recall"
-        />
       </Section>
 
       <Section
@@ -637,8 +671,10 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
                     maxScore: 7,
                   });
                   useAce3Store.setState({
-                    fluencyPScore: ace3PFluencyScore(result.detail.valid_word_count ?? 0),
+                    fluencyPScore: ace3FluencyScore(result.detail.valid_word_count ?? 0),
+                    fluencyPWordList: fluencyPTextRef.current,
                   });
+                  void saveAnswer("ace3:fluency-p-words", fluencyPTextRef.current);
                 } catch (error) {
                   toast.error(error instanceof Error ? error.message : "Automatic fluency scoring failed");
                 }
@@ -656,7 +692,7 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
             Score: {store.fluencyPScore} / 7
           </p>
           <p className="score-hint">
-            ≥18 words = 7pts | 14–17 = 6pts | 11–13 = 5pts | 8–10 = 4pts | 6–7 = 3pts | 4–5 = 2pts | 2–3 = 1pt | 0–1 = 0pts
+            &gt;14 = 7 | 11–14 = 6 | 8–10 = 5 | 6–7 = 4 | 3–5 = 3 | 2 = 2 | 1 = 1 | 0 = 0
           </p>
         </div>
         <div>
@@ -683,8 +719,10 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
                     }
                   );
                   useAce3Store.setState({
-                    fluencyAnimalsScore: ace3AnimalFluencyScore(result.detail.valid_word_count ?? 0),
+                    fluencyAnimalsScore: ace3FluencyScore(result.detail.valid_word_count ?? 0),
+                    fluencyAnimalsWordList: fluencyAnimalsTextRef.current,
                   });
+                  void saveAnswer("ace3:fluency-animals-words", fluencyAnimalsTextRef.current);
                 } catch (error) {
                   toast.error(error instanceof Error ? error.message : "Automatic fluency scoring failed");
                 }
@@ -702,7 +740,7 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
             Score: {store.fluencyAnimalsScore} / 7
           </p>
           <p className="score-hint">
-            ≥22 = 7pts | 17–21 = 6pts | 14–16 = 5pts | 11–13 = 4pts | 9–10 = 3pts | 7–8 = 2pts | 5–6 = 1pt | &lt;5 = 0pts
+            &gt;14 = 7 | 11–14 = 6 | 8–10 = 5 | 6–7 = 4 | 3–5 = 3 | 2 = 2 | 1 = 1 | 0 = 0
           </p>
         </div>
       </Section>
@@ -715,12 +753,12 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
         onToggle={() => toggle("language")}
       >
         <h4 className="text-sm font-semibold mb-2">3-step command (3 pts)</h4>
-        <p className="text-[13px] text-muted mb-2">Grab a piece of paper and try these steps:</p>
-        <CheckRow label="I picked up the paper" checked={store.cmdPaper} onChange={(v) => useAce3Store.setState({ cmdPaper: v })} />
-        <CheckRow label="I folded it in half" checked={store.cmdFold} onChange={(v) => useAce3Store.setState({ cmdFold: v })} />
-        <CheckRow label="I placed it on the floor" checked={store.cmdFloor} onChange={(v) => useAce3Store.setState({ cmdFloor: v })} />
+        <p className="text-[13px] text-muted mb-2">
+          Interact with the pencil and paper icons below following each instruction.
+        </p>
+        <ThreeStepCommand />
 
-        <h4 className="text-sm font-semibold mt-4 mb-2">Repetition (2 pts)</h4>
+        <h4 className="text-sm font-semibold mt-4 mb-2">Repetition — phrases (2 pts)</h4>
         <p className="text-[13px] text-muted mb-2">Say these phrases out loud — tick if you got them word-perfect:</p>
         <div className="space-y-3">
           <AudioRecorder
@@ -739,6 +777,89 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
           />
         </div>
 
+        <h4 className="text-sm font-semibold mt-4 mb-2">Repetition — words (2 pts)</h4>
+        <p className="text-[13px] text-muted mb-2">
+          Repeat each word after hearing/reading it. Score: 2 if all 4 correct, 1 if 3 correct, 0 if ≤2.
+        </p>
+        <div className="space-y-3">
+          {(["caterpillar", "eccentricity", "unintelligible", "statistician"] as const).map(
+            (word, i) => (
+              <AudioRecorder
+                key={word}
+                setId="ace3"
+                qIdx={`rep-word-${i}`}
+                label={`Repeat: "${word}"`}
+                voiceConfig={{ mode: "exact_phrase", target: word, maxScore: 1 }}
+                onScored={(result) => {
+                  const prev = useAce3Store.getState();
+                  const transcripts = [...prev.repWordTranscripts];
+                  while (transcripts.length < 4) transcripts.push("");
+                  transcripts[i] = result.transcript;
+
+                  const wordScores = [...prev.repWordScoresArr];
+                  wordScores[i] = result.score;
+                  const correctCount = wordScores.reduce((a, b) => a + b, 0);
+                  const score = correctCount >= 4 ? 2 : correctCount === 3 ? 1 : 0;
+
+                  useAce3Store.setState({
+                    repWordScore: score,
+                    repWordScoresArr: wordScores,
+                    repWordTranscripts: transcripts,
+                  });
+                }}
+              />
+            )
+          )}
+          <p className="text-xs text-muted">
+            Score: {store.repWordScore} / 2 — (4/4 correct = 2, 3/4 = 1, ≤2/4 = 0)
+          </p>
+        </div>
+
+        <h4 className="text-sm font-semibold mt-4 mb-2">Repetition — idioms (2 pts)</h4>
+        <p className="text-[13px] text-muted mb-2">Repeat each phrase exactly:</p>
+        <div className="space-y-3">
+          <AudioRecorder
+            setId="ace3"
+            qIdx="rep-glitters"
+            label='Repeat exactly: "All that glitters is not gold"'
+            voiceConfig={{ mode: "exact_phrase", target: "All that glitters is not gold", maxScore: 1 }}
+            onScored={(result) => useAce3Store.setState({ repGlitters: result.score === 1 })}
+          />
+          <AudioRecorder
+            setId="ace3"
+            qIdx="rep-stitch"
+            label='Repeat exactly: "A stitch in time saves nine"'
+            voiceConfig={{ mode: "exact_phrase", target: "A stitch in time saves nine", maxScore: 1 }}
+            onScored={(result) => useAce3Store.setState({ repStitch: result.score === 1 })}
+          />
+        </div>
+
+        <h4 className="text-sm font-semibold mt-4 mb-2">Reading aloud (1 pt)</h4>
+        <p className="text-[13px] text-muted mb-2">
+          Read the following words aloud. Score 1 only if all 5 are correct:
+        </p>
+        <div className="mb-2 p-3 bg-white rounded-lg border border-border text-center">
+          <span className="text-lg font-serif tracking-wide">sew &nbsp; pint &nbsp; soot &nbsp; dough &nbsp; height</span>
+        </div>
+        <AudioRecorder
+          setId="ace3"
+          qIdx="reading-words"
+          label="Read all five words aloud"
+          voiceConfig={{
+            mode: "word_list_recall",
+            targets: ["sew", "pint", "soot", "dough", "height"],
+            maxScore: 1,
+          }}
+          onScored={(result) => {
+            // All-or-nothing: 1 point only if all 5 words matched
+            const allCorrect = result.score >= 5 || (result.max === 1 && result.score === 1);
+            useAce3Store.setState({
+              readingScore: allCorrect ? 1 : 0,
+              readingTranscript: result.transcript,
+            });
+          }}
+        />
+
         <h4 className="text-sm font-semibold mt-4 mb-2">Naming (12 pts)</h4>
         <p className="text-[13px] text-muted mb-2">
           Look at each picture and try to name it. Record each one separately.
@@ -748,13 +869,13 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
             <div key={item.id} className="flex gap-2 rounded-lg border border-border bg-white p-2">
               <img
                 src={`/ace3/images/naming/${item.id}.png`}
-                alt={item.label}
+                alt="Object to identify"
                 className="h-20 w-20 shrink-0 object-contain"
               />
               <AudioRecorder
                 setId="ace3"
                 qIdx={item.id}
-                label={`Name: ${item.label}`}
+                label="Name this object"
                 voiceConfig={{
                   mode: "naming",
                   target: item.label,
@@ -882,7 +1003,7 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
         <h4 className="text-sm font-semibold mt-4 mb-2">Dot counting (4 pts)</h4>
         <p className="text-[13px] text-muted mb-2">Count the dots in each figure without pointing.</p>
         <div className="grid grid-cols-2 gap-3">
-          
+
           {[1, 2, 3, 4].map((n, i) => (
             <AssessmentImageCard
               key={n}
@@ -894,18 +1015,18 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
                 <input
                   className="w-12 rounded px-2 py-1 border-2 border-black"
                   type="text"
-                  value = {answer[i]}
-                  onChange={(e)=>{
+                  value={answer[i]}
+                  onChange={(e) => {
                     const value = e.target.value;
 
                     const nextAnswer = [...answer]
                     nextAnswer[i] = value;
                     setAnswer(nextAnswer)
-                  
-                    if(Number(value) === correctNumber[i] && Number(answer[i]) != correctNumber[i]){
+
+                    if (Number(value) === correctNumber[i] && Number(answer[i]) != correctNumber[i]) {
                       const next = [...store.dotScores];
-                      next[i]=1
-                      useAce3Store.setState({dotScores:next})
+                      next[i] = 1
+                      useAce3Store.setState({ dotScores: next })
                     }
                   }}
                 />
@@ -913,31 +1034,46 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
             </AssessmentImageCard>
           ))}
         </div>
-
+        <h4 className="text-sm font-semibold mt-4 mb-2">Fragmented letters (4 pts)</h4>
+        <p className="text-[13px] text-muted mb-2">
+          Identify each fragmented letter. The numbers show which position in the image corresponds to which input.
+        </p>
         <AssessmentImageCard
           src="/ace3/images/fragmented_letters.png"
           alt="Fragmented letters"
-          instruction="Try to identify each letter."
+          instruction="Try to identify each letter. Numbers indicate position: 1 = top-left (K), 2 = top-right (M), 3 = bottom-left (A), 4 = bottom-right (T)."
         >
-          {[0,1,2,3].map((i)=>{
+          <div className="mb-2 p-2 bg-faint rounded text-xs text-muted grid grid-cols-2 gap-1">
+            <span>① Top-left</span>
+            <span>② Top-right</span>
+            <span>③ Bottom-left</span>
+            <span>④ Bottom-right</span>
+          </div>
+          {[0, 1, 2, 3].map((i) => {
+            const positions = ["top-left", "top-right", "bottom-left", "bottom-right"];
+            const ordinals = ["1st", "2nd", "3rd", "4th"];
             return (
-              <div key = {i} className="flex items-center gap-2">
-                <label className="text-[13px]">{i+1}st Letter:</label>
+              <div key={i} className="flex items-center gap-2">
+                <label className="text-[13px] min-w-[160px]">
+                  <span className="font-semibold">#{i + 1}</span> ({positions[i]}) — {ordinals[i]} Letter:
+                </label>
                 <input
                   className="w-12 rounded px-2 py-1 border-2 border-black"
                   type="text"
-                  value = {letters[i]}
-                  onChange={(e)=>{
+                  value={letters[i]}
+                  onChange={(e) => {
                     const value = e.target.value;
-
-                    const nextAnswer = [...letters]
+                    const nextAnswer = [...letters];
                     nextAnswer[i] = value;
-                    setLetters(nextAnswer)
-                  
-                    if(value.toLowerCase() == correctLetters[i] && letters[i].toLowerCase() != correctLetters[i]){
+                    setLetters(nextAnswer);
+
+                    if (
+                      value.toLowerCase() === correctLetters[i] &&
+                      letters[i].toLowerCase() !== correctLetters[i]
+                    ) {
                       const next = [...store.fragmentedScore];
-                      next[i]=1
-                      useAce3Store.setState({fragmentedScore:next})
+                      next[i] = 1;
+                      useAce3Store.setState({ fragmentedScore: next });
                     }
                   }}
                 />
@@ -946,6 +1082,20 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
           })}
         </AssessmentImageCard>
       </Section>
+
+      {/* Delayed recall — placed at the end of the assessment per PDF administration order */}
+      <div className="border border-border rounded-xl mb-3 overflow-hidden bg-card">
+        <div className="px-4 py-4">
+          <h4 className="text-sm font-semibold mb-1">Delayed Name & Address Recall (7 pts)</h4>
+          <p className="text-[11px] text-muted mb-3 italic">Scored under Memory. Try to recall the name and address from earlier without looking back.</p>
+          <AddressFields
+            trial={store.delayedRecall}
+            onChange={(t) => useAce3Store.setState({ delayedRecall: t })}
+            label="Delayed recall"
+            showScore
+          />
+        </div>
+      </div>
 
       <div className="flex gap-2.5 mt-4">
         <Button
