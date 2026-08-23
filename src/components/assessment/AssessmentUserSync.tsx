@@ -9,7 +9,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useAssessmentStore } from "@/store/app-store";
 
-const VALID_SET_IDS = new Set(["ace3", "moca", "smmse"]);
+const VALID_SET_IDS = new Set(["ace3"]);
 
 function answersToMap(
   answers: { question: string; selected_option: string }[]

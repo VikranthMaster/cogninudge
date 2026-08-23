@@ -79,5 +79,17 @@ export function monthAliases(monthIndex: number): string[] {
 }
 
 export function dateAliases(day: number): string[] {
-  return [String(day), String(day).padStart(2, "0")];
+  const d = String(day);
+  const padded = d.padStart(2, "0");
+
+  // Ordinal suffix
+  const mod10 = day % 10;
+  const mod100 = day % 100;
+  let suffix = "th";
+  if (mod10 === 1 && mod100 !== 11) suffix = "st";
+  else if (mod10 === 2 && mod100 !== 12) suffix = "nd";
+  else if (mod10 === 3 && mod100 !== 13) suffix = "rd";
+
+  const ordinal = `${d}${suffix}`;
+  return [d, padded, ordinal, `the ${ordinal}`];
 }

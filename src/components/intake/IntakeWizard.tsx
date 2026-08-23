@@ -198,18 +198,33 @@ export function IntakeWizard({ profile }: { profile: Profile }) {
             <ConditionRow label="Diabetes" field="diabetes" notesField="diabetesNotes" />
             <ConditionRow label="Depression" field="depression" notesField="depressionNotes" />
             <ConditionRow label="Traumatic Brain Injury (TBI)" field="tbi" notesField="tbiNotes" />
+            <p className="-mt-2 mb-4 ml-4 text-xs text-muted leading-relaxed max-w-lg">
+              (A traumatic brain injury (TBI) happens when a sudden bump, blow, jolt, or
+              piercing object damages the brain. Severity ranges from mild (concussions) to
+              severe (prolonged unconsciousness or coma), impacting physical movement,
+              cognitive processing, and emotional regulation.)
+            </p>
             <ConditionRow label="Hearing Impairment" field="hearingImpairment" notesField="hearingImpairmentNotes" />
             <ConditionRow label="Vision Loss" field="visionLoss" notesField="visionLossNotes" />
             <ConditionRow label="Dental Health (gum disease, tooth loss, chronic oral infection)" field="dentalHealth" notesField="dentalHealthNotes" />
-            <ConditionRow label="Other Neurological/Psychiatric Disorders" field="otherNeuro" notesField="otherNeuroNotes" />
+            <div className="mb-4 p-4 border border-border rounded-lg bg-faint">
+              <RadioGroup label="Other Neurological/Psychiatric Disorders" field="otherNeuro" options={["Yes", "No"]} />
+              <div className="mt-2">
+                <label className="block text-xs font-medium text-muted mb-1">Notes (specify condition, age of onset, treatment, etc.)</label>
+                <textarea
+                  className="w-full text-sm rounded-md border-border p-2 min-h-[60px]"
+                  value={formData.otherNeuroNotes as string}
+                  onChange={(e) => updateField("otherNeuroNotes", e.target.value)}
+                  placeholder="Please describe any neurological or psychiatric conditions..."
+                />
+              </div>
+            </div>
           </div>
         )}
 
         {step === 3 && (
           <div className="space-y-1">
             <h2 className="text-lg font-bold mb-4">Section D: Lifestyle & Social Factors</h2>
-            <ConditionRow label="Physical Activity (Regular / Occasional / None)" field="physicalActivity" notesField="physicalActivityNotes" />
-            {/* Override the Yes/No options from ConditionRow */}
             <div className="mb-4 p-4 border border-border rounded-lg bg-faint">
               <RadioGroup label="Physical Activity" field="physicalActivity" options={["Regular", "Occasional", "None"]} />
               <label className="block text-xs font-medium text-muted mb-1 mt-2">Notes</label>

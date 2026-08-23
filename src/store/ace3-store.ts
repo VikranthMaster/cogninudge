@@ -129,8 +129,7 @@ export function computeAce3Scores(s: Omit<Ace3State, "reset">) {
     scoreOrientationTime(s.orientTime) +
     scoreOrientationPlace(s.orientPlace, s.geoPlace, s.geoDenied) +
     (s.registrationRecall?.score ?? 0) +
-    s.serial7.filter((v, i) => parseInt(v, 10) === SERIAL7_ANSWERS[i]).length +
-    (s.worldBackwards?.score ?? 0);
+    s.serial7.filter((v, i) => parseInt(v, 10) === SERIAL7_ANSWERS[i]).length;
 
   const memory =
     (s.delayedWordRecall?.score ?? 0) +
@@ -148,9 +147,9 @@ export function computeAce3Scores(s: Omit<Ace3State, "reset">) {
     Math.min(1, s.readingScore) +
     s.naming.filter(Boolean).length +
     s.picturePointing.filter((id, i) => {
-      const correctIds = ["naming-10", "naming-04", "naming-07", "TODO"];
+      const correctIds = ["naming-10", "naming-04", "naming-07", "naming-05"];
       const correct = correctIds[i];
-      return Boolean(correct && correct !== "TODO" && id === correct);
+      return Boolean(correct && id === correct);
     }).length +
     (s.readCloseEyes ? 1 : 0) +
     (s.writeSentence ? 1 : 0);
@@ -158,7 +157,10 @@ export function computeAce3Scores(s: Omit<Ace3State, "reset">) {
   const visuospatial =
     (s.pentagons ? 1 : 0) +
     Math.min(2, s.wireCubeScore) +
-    [s.clockFace, s.clockNumbers, s.clockHands].filter(Boolean).length +
+    // Clock: circle(1) + numbers(2) + hands(2) = 5 total
+    (s.clockFace ? 1 : 0) +
+    (s.clockNumbers ? 2 : 0) +
+    (s.clockHands ? 2 : 0) +
     s.dotScores.reduce((a, b) => a + Math.min(1, b), 0) +
     s.fragmentedScore.reduce((a, b) => a + Math.min(1, b), 0);
 

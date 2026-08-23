@@ -9,6 +9,6 @@ export function seasonForMonth(month: number): string {
 export const SEASON_ALIASES: Record<string, string[]> = {
   winter: ["winter", "winters"],
   summer: ["summer", "summers"],
-  monsoon: ["monsoon", "rainy", "rainy season", "rains"],
+  monsoon: ["monsoon", "monsoons", "rainy", "rainey", "rainy season", "rains"],
   autumn: ["autumn", "fall", "post-monsoon"],
 };
