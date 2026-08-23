@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import {
   IconChevronDown,
   IconChevronUp,
@@ -167,22 +167,63 @@ function NoSuggestInput({
   onFocus?: () => void;
   hint?: string;
 }) {
+  // Chrome ignores autocomplete="off" on address-like fields.
+  // useId() produces an SSR-safe stable ID that avoids hydration mismatches.
+  const id = useId();
+  const nameAttr = `nsg_${id}`;
+  
+  const [localValue, setLocalValue] = useState(value);
+  useEffect(() => {
+    setLocalValue(value);
+  }, [value]);
+
   return (
     <label className="block py-1.5 text-sm text-text">
       <span className="mb-1 block">{label}</span>
       {hint && <span className="mb-1 block text-xs text-muted">{hint}</span>}
       <input
         type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={localValue}
+        onChange={(e) => setLocalValue(e.target.value)}
+        onBlur={() => onChange(localValue)}
         onFocus={onFocus}
-        autoComplete="off"
+        name={nameAttr}
+        autoComplete="new-password"
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
+        data-form-type="other"
+        data-lpignore="true"
         className="w-full max-w-xs px-3 py-2 border border-border rounded-lg text-sm"
       />
     </label>
+  );
+}
+
+function Serial7Input({
+  value,
+  onChange,
+  isCorrect,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  isCorrect: boolean;
+}) {
+  const [localValue, setLocalValue] = useState(value);
+  useEffect(() => {
+    setLocalValue(value);
+  }, [value]);
+
+  return (
+    <input
+      type="text"
+      value={localValue}
+      onChange={(e) => setLocalValue(e.target.value)}
+      onBlur={() => onChange(localValue)}
+      className={`w-16 px-2 py-1 border rounded-md text-sm ${
+        isCorrect ? "border-brand bg-brand-light" : "border-border"
+      }`}
+    />
   );
 }
 
@@ -507,18 +548,14 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
           {SERIAL7_ANSWERS.map((ans, i) => (
             <label key={i} className="text-sm flex items-center gap-1.5">
               {i === 0 ? "100 − 7 =" : "− 7 ="}
-              <input
-                type="number"
-                value={store.serial7[i]}
-                onChange={(e) => {
+              <Serial7Input
+                value={store.serial7[i] ?? ""}
+                onChange={(v) => {
                   const next = [...store.serial7];
-                  next[i] = e.target.value;
+                  next[i] = v;
                   useAce3Store.setState({ serial7: next });
                 }}
-                className={`w-16 px-2 py-1 border rounded-md text-sm ${store.serial7[i] && parseInt(store.serial7[i], 10) === ans
-                  ? "border-brand bg-brand-light"
-                  : "border-border"
-                  }`}
+                isCorrect={store.serial7[i] ? parseInt(store.serial7[i], 10) === ans : false}
               />
             </label>
           ))}
@@ -560,7 +597,7 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
         onToggle={() => toggle("memory")}
       >
         <h4 className="text-sm font-semibold mb-2">Recall registration words (3 pts)</h4>
-        <p className="text-[13px] text-muted mb-2">Without looking back — can you still remember Lemon, Key, and Ball?</p>
+        <p className="text-[13px] text-muted mb-2">Without looking back — can you tell me the three words I asked you to remember earlier?</p>
         <AudioRecorder
           setId="ace3"
           qIdx="delayed-word-recall"
@@ -588,13 +625,19 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
                 type="text"
                 value={retrogradeAnswers[i] ?? ""}
                 placeholder="Your answer..."
-                autoComplete="off"
+                name={`retro_recall_${i}`}
+                autoComplete="new-password"
+                autoCorrect="off"
+                data-form-type="other"
+                data-lpignore="true"
                 onChange={(e) => {
                   const value = e.target.value;
                   const nextAnswer = [...retrogradeAnswers];
                   nextAnswer[i] = value;
                   setRetrogradeAnswers(nextAnswer);
-
+                }}
+                onBlur={(e) => {
+                  const value = e.target.value;
                   const nextScores = [...useAce3Store.getState().retrograde];
                   nextScores[i] =
                     value.trim().toLowerCase() === RETROGRADE_ANSWERS[i].toLowerCase() ? 1 : 0;
@@ -983,19 +1026,23 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
           />
         </AssessmentImageCard>
 
-        <h4 className="text-sm font-semibold mt-4 mb-2">Clock drawing (3 pts)</h4>
+        <h4 className="text-sm font-semibold mt-4 mb-2">Clock drawing (5 pts)</h4>
         <p className="text-[13px] text-muted italic mb-2">
           On paper, draw a clock face with all the numbers. Set the hands to <strong>10 past 5</strong>.
+          <br />
+          <span className="text-xs">(Scoring: circle = 1pt, numbers = 2pts, hands = 2pts)</span>
         </p>
         <DrawingCanvas
           setId="ace3"
           qIdx="clock"
-          drawingConfig={{ task: "clock", targetTime: "10 past 5", maxScore: 3 }}
+          drawingConfig={{ task: "clock", targetTime: "10 past 5", maxScore: 5 }}
           onScored={(result) => {
+            // Map 0-5 score to circle(1) + numbers(2) + hands(2) components
+            const s = result.score;
             useAce3Store.setState({
-              clockFace: result.score >= 1,
-              clockNumbers: result.score >= 2,
-              clockHands: result.score >= 3,
+              clockFace: s >= 1,          // 1 point for circle
+              clockNumbers: s >= 3,       // 2 points for numbers (awarded at score 3+)
+              clockHands: s >= 5,         // 2 points for hands (awarded at score 5)
             });
           }}
         />
@@ -1018,16 +1065,15 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
                   value={answer[i]}
                   onChange={(e) => {
                     const value = e.target.value;
-
-                    const nextAnswer = [...answer]
+                    const nextAnswer = [...answer];
                     nextAnswer[i] = value;
-                    setAnswer(nextAnswer)
-
-                    if (Number(value) === correctNumber[i] && Number(answer[i]) != correctNumber[i]) {
-                      const next = [...store.dotScores];
-                      next[i] = 1
-                      useAce3Store.setState({ dotScores: next })
-                    }
+                    setAnswer(nextAnswer);
+                  }}
+                  onBlur={(e) => {
+                    const value = e.target.value;
+                    const next = [...useAce3Store.getState().dotScores];
+                    next[i] = Number(value) === correctNumber[i] ? 1 : 0;
+                    useAce3Store.setState({ dotScores: next });
                   }}
                 />
               </div>
@@ -1066,15 +1112,12 @@ export function Ace3View({ onReset }: { onReset?: () => void }) {
                     const nextAnswer = [...letters];
                     nextAnswer[i] = value;
                     setLetters(nextAnswer);
-
-                    if (
-                      value.toLowerCase() === correctLetters[i] &&
-                      letters[i].toLowerCase() !== correctLetters[i]
-                    ) {
-                      const next = [...store.fragmentedScore];
-                      next[i] = 1;
-                      useAce3Store.setState({ fragmentedScore: next });
-                    }
+                  }}
+                  onBlur={(e) => {
+                    const value = e.target.value;
+                    const next = [...useAce3Store.getState().fragmentedScore];
+                    next[i] = value.toLowerCase() === correctLetters[i] ? 1 : 0;
+                    useAce3Store.setState({ fragmentedScore: next });
                   }}
                 />
               </div>

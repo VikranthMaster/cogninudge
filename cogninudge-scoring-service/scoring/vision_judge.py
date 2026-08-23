@@ -59,7 +59,8 @@ SIMILARITY_BANDS = {
     "pentagons": [(0.65, 1)],                          # max 1
     # ACE-III wire cube is 0–2; MoCA cube requests max=1 and is clamped in main.py
     "cube":      [(0.80, 2), (0.65, 1)],               # max 2 (clamped by request max)
-    "clock":     [(0.85, 3), (0.75, 2), (0.60, 1)],    # max 3 (contour/numbers/hands bands)
+    # ACE-III clock: circle(1) + numbers(2) + hands(2) = 5 total
+    "clock":     [(0.90, 5), (0.82, 3), (0.70, 1)],    # 5=all, 3=circle+numbers, 1=circle only
     "infinity":  [(0.65, 1)],                          # max 1
 }
 

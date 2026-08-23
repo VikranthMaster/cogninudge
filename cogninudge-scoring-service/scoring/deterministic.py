@@ -5,82 +5,86 @@ from functools import lru_cache
 from typing import Iterable
 
 ANIMAL_WORDS = {
-    "ant",
-    "antelope",
-    "ape",
-    "badger",
-    "bat",
-    "bear",
-    "beaver",
-    "bee",
-    "bison",
-    "boar",
-    "buffalo",
-    "butterfly",
-    "camel",
-    "cat",
-    "cheetah",
-    "chicken",
-    "cow",
-    "coyote",
-    "crab",
-    "crocodile",
-    "deer",
-    "dog",
-    "dolphin",
-    "donkey",
-    "duck",
-    "eagle",
-    "elephant",
-    "falcon",
-    "fox",
-    "frog",
-    "gazelle",
-    "giraffe",
-    "goat",
-    "gorilla",
-    "hamster",
-    "hawk",
-    "hippopotamus",
-    "horse",
+    # Mammals
+    "ant", "antelope", "ape", "armadillo",
+    "baboon", "badger", "bat", "bear", "beaver", "bison", "boar", "buffalo",
+    "bull", "bunny",
+    "camel", "cat", "cheetah", "chimpanzee", "chimp", "chinchilla",
+    "chipmunk", "cow", "coyote", "cub",
+    "deer", "dingo", "dog", "dolphin", "donkey",
+    "elephant", "elk", "ermine",
+    "ferret", "fox",
+    "gazelle", "gerbil", "giraffe", "gnu", "goat", "gorilla", "groundhog",
+    "guinea", "guineapig",
+    "hamster", "hare", "hedgehog", "hippopotamus", "hippo", "horse",
     "hyena",
-    "jaguar",
-    "kangaroo",
-    "kitten",
-    "koala",
-    "leopard",
-    "lion",
-    "lizard",
-    "llama",
-    "monkey",
-    "moose",
-    "mouse",
-    "otter",
-    "owl",
-    "panda",
-    "panther",
-    "parrot",
-    "peacock",
-    "penguin",
-    "pig",
-    "pony",
-    "rabbit",
-    "raccoon",
-    "rat",
-    "rhinoceros",
-    "seal",
-    "shark",
-    "sheep",
-    "snake",
-    "sparrow",
-    "squirrel",
-    "stallion",
-    "tiger",
-    "tortoise",
-    "turtle",
-    "whale",
-    "wolf",
+    "ibex", "impala",
+    "jackal", "jaguar",
+    "kangaroo", "kitten", "koala",
+    "lamb", "lemur", "leopard", "lion", "llama", "lynx",
+    "mammoth", "manatee", "mandrill", "meerkat", "mink", "mole", "mongoose",
+    "monkey", "moose", "mouse", "mule", "muskrat",
+    "narwhal",
+    "ocelot", "okapi", "opossum", "orangutan", "orca", "otter", "ox",
+    "panda", "panther", "pig", "platypus", "pony", "porcupine", "porpoise",
+    "possum", "puma", "puppy",
+    "rabbit", "raccoon", "ram", "rat", "reindeer", "rhinoceros", "rhino",
+    "seal", "sheep", "shrew", "skunk", "sloth", "squirrel", "stallion",
+    "steer",
+    "tapir", "tiger",
+    "walrus", "warthog", "weasel", "whale", "wildebeest", "wolf",
+    "wolverine", "wombat",
+    "yak",
     "zebra",
+    # Birds
+    "albatross", "bird", "blackbird", "bluebird", "budgie",
+    "canary", "cardinal", "chicken", "cock", "cockatoo", "condor",
+    "cormorant", "crane", "crow", "cuckoo",
+    "dove", "duck",
+    "eagle", "egret", "emu",
+    "falcon", "finch", "flamingo",
+    "goose", "grouse", "gull",
+    "hawk", "hen", "heron", "hornbill", "hummingbird",
+    "ibis",
+    "jay",
+    "kingfisher", "kiwi",
+    "lark", "lovebird",
+    "macaw", "magpie", "mockingbird", "mynah", "myna",
+    "nightingale",
+    "oriole", "osprey", "ostrich", "owl",
+    "parakeet", "parrot", "partridge", "peacock", "pelican", "penguin",
+    "pheasant", "pigeon",
+    "quail",
+    "raven", "robin", "rooster",
+    "seagull", "sparrow", "starling", "stork", "swallow", "swan",
+    "toucan", "turkey", "vulture",
+    "warbler", "woodpecker", "wren",
+    # Reptiles & Amphibians
+    "alligator", "anaconda", "chameleon", "cobra", "crocodile",
+    "frog", "gecko", "iguana", "komodo", "lizard", "newt",
+    "python", "salamander", "snake", "toad", "tortoise", "turtle", "viper",
+    # Fish & Marine
+    "bass", "catfish", "clam", "clownfish", "cod", "crab", "crayfish",
+    "eel", "fish", "goldfish",
+    "herring", "jellyfish", "lobster",
+    "mackerel", "mussel",
+    "octopus", "oyster",
+    "prawn", "pufferfish",
+    "salmon", "sardine", "seahorse", "shark", "shrimp", "snail",
+    "squid", "starfish", "stingray", "swordfish",
+    "trout", "tuna",
+    "whale",
+    # Insects & Arachnids
+    "ant", "bee", "beetle", "butterfly", "caterpillar", "centipede",
+    "cicada", "cockroach", "cricket", "dragonfly",
+    "firefly", "flea", "fly",
+    "grasshopper",
+    "hornet",
+    "ladybug", "locust", "louse",
+    "mantis", "millipede", "mosquito", "moth",
+    "scorpion", "spider",
+    "termite", "tick",
+    "wasp", "worm",
 }
 
 
@@ -227,6 +231,20 @@ def _looks_like_proper_noun(original: str) -> bool:
     return len(original) > 1 and original[0].isupper() and original[1:].islower()
 
 
+def _is_animal_word(word: str) -> bool:
+    """Check if a word is an animal name, with Levenshtein fuzzy tolerance for typos."""
+    if word in ANIMAL_WORDS:
+        return True
+    # Allow distance <= 2 for words >= 4 chars (catches 'pinguin' -> 'penguin', etc.)
+    if len(word) >= 4:
+        for animal in ANIMAL_WORDS:
+            if abs(len(animal) - len(word)) > 2:
+                continue
+            if _levenshtein(word, animal) <= 2:
+                return True
+    return False
+
+
 def score_fluency_words(
     transcript: str,
     letter: str | None,
@@ -239,6 +257,7 @@ def score_fluency_words(
 
     valid_words = _load_wordlist()
     letter_filter = (letter or "").strip().lower()
+    is_animal_category = category and category.lower() == "animals"
     seen: set[str] = set()
     accepted: list[str] = []
     rejected: list[dict] = []
@@ -249,12 +268,14 @@ def score_fluency_words(
             reason = "wrong_initial_letter"
         elif normalized in seen:
             reason = "duplicate"
-        elif _looks_like_proper_noun(original):
+        elif _looks_like_proper_noun(original) and not is_animal_category:
             reason = "proper_noun_like"
-        elif category and category.lower() == "animals" and normalized not in ANIMAL_WORDS:
+        elif is_animal_category and not _is_animal_word(normalized):
             reason = "not_in_category"
-        elif valid_words and normalized not in valid_words:
-            reason = "not_in_word_list"
+        elif not is_animal_category and valid_words and normalized not in valid_words:
+            # For letter fluency, also try fuzzy against the wordlist
+            if not any(_levenshtein(normalized, w) <= 1 for w in valid_words if abs(len(w) - len(normalized)) <= 1):
+                reason = "not_in_word_list"
 
         if reason:
             rejected.append({"word": original, "reason": reason})
